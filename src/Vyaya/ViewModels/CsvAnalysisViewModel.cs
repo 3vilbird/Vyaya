@@ -43,6 +43,12 @@ public partial class CsvAnalysisViewModel : BaseViewModel
     private bool _hasData;
 
     [ObservableProperty]
+    private bool _isProcessingCsv;
+
+    [ObservableProperty]
+    private string _processingStatusText = "Processing statement...";
+
+    [ObservableProperty]
     private bool _isImporting;
 
     [ObservableProperty]
@@ -60,9 +66,26 @@ public partial class CsvAnalysisViewModel : BaseViewModel
     [ObservableProperty]
     private DonutChartDrawable _chartDrawable = new();
 
-    public ObservableCollection<ChartSegment> CurrentChartSegments { get; } = new();
-    public ObservableCollection<CategoryExpenseSummary> CategoryBreakdown { get; } = new();
-    public ObservableCollection<Expense> FilteredExpenses { get; } = new();
+    [ObservableProperty]
+    private List<ChartSegment> _currentChartSegments = new();
+
+    [ObservableProperty]
+    private List<CategoryExpenseSummary> _categoryBreakdown = new();
+
+    [ObservableProperty]
+    private List<Expense> _displayedExpenses = new();
+
+    [ObservableProperty]
+    private int _filteredTotalCount;
+
+    [ObservableProperty]
+    private bool _hasMoreTransactions;
+
+    [ObservableProperty]
+    private int _remainingTransactionsCount;
+
+    private bool _showAllTransactions;
+    private const int InitialDisplayLimit = 25;
 
     private List<Expense> _allStatementExpenses = new();
 
@@ -121,9 +144,24 @@ public partial class CsvAnalysisViewModel : BaseViewModel
                 return;
             }
 
-            using var stream = await pickResult.OpenReadAsync();
-            var analysis = await _csvImportService.ProcessCsvStreamAsync(stream, pickResult.FileName);
-            PopulateAnalysis(analysis);
+            ProcessingStatusText = $"Processing {pickResult.FileName}...";
+            IsProcessingCsv = true;
+            await Task.Yield();
+
+            // Copy Android content stream into memory before background processing
+            using var sourceStream = await pickResult.OpenReadAsync();
+            using var memoryStream = new MemoryStream();
+            await sourceStream.CopyToAsync(memoryStream);
+            memoryStream.Position = 0;
+
+            var parseTask = Task.Run(() => _csvImportService.ProcessCsvStreamAsync(memoryStream, pickResult.FileName));
+            var minFeedbackDelay = Task.Delay(650);
+            await Task.WhenAll(parseTask, minFeedbackDelay);
+
+            PopulateAnalysis(await parseTask);
+
+            // Allow UI layout pass to complete behind the overlay while gears keep spinning
+            await Task.Delay(120);
         }
         catch (Exception ex)
         {
@@ -131,6 +169,7 @@ public partial class CsvAnalysisViewModel : BaseViewModel
         }
         finally
         {
+            IsProcessingCsv = false;
             IsBusy = false;
         }
     }
@@ -146,8 +185,16 @@ public partial class CsvAnalysisViewModel : BaseViewModel
 
         try
         {
-            var analysis = await _csvImportService.ProcessCsvFileAsync(path);
-            PopulateAnalysis(analysis);
+            ProcessingStatusText = $"Processing {Path.GetFileName(path)}...";
+            IsProcessingCsv = true;
+            await Task.Yield();
+
+            var parseTask = Task.Run(() => _csvImportService.ProcessCsvFileAsync(path));
+            var minFeedbackDelay = Task.Delay(500);
+            await Task.WhenAll(parseTask, minFeedbackDelay);
+
+            PopulateAnalysis(await parseTask);
+            await Task.Delay(120);
         }
         catch (Exception ex)
         {
@@ -155,6 +202,7 @@ public partial class CsvAnalysisViewModel : BaseViewModel
         }
         finally
         {
+            IsProcessingCsv = false;
             IsBusy = false;
         }
     }
@@ -173,22 +221,13 @@ public partial class CsvAnalysisViewModel : BaseViewModel
         HasImported = false;
         ImportResultText = string.Empty;
 
-        // Populate Category Breakdown
-        CategoryBreakdown.Clear();
-        foreach (var cat in analysis.CategorySummaries)
-        {
-            CategoryBreakdown.Add(cat);
-        }
-
-        // Populate Chart Segments
-        CurrentChartSegments.Clear();
-        foreach (var seg in analysis.ChartSegments)
-        {
-            CurrentChartSegments.Add(seg);
-        }
+        // Assign collections in single batches to avoid hundreds of UI layout passes
+        CategoryBreakdown = analysis.CategorySummaries.ToList();
+        CurrentChartSegments = analysis.ChartSegments.ToList();
 
         // Populate Expenses
         _allStatementExpenses = analysis.Expenses;
+        _showAllTransactions = false;
         SelectedCategoryFilter = null;
         SearchFilter = string.Empty;
         ApplyExpenseFilter();
@@ -210,11 +249,19 @@ public partial class CsvAnalysisViewModel : BaseViewModel
             return;
 
         IsImporting = true;
+        ProcessingStatusText = $"Importing {AnalysisResult.Expenses.Count} expenses to ledger...";
+        IsProcessingCsv = true;
         ClearError();
 
         try
         {
-            var (inserted, skipped) = await _csvImportService.ImportToDatabaseAsync(AnalysisResult.Expenses);
+            await Task.Yield();
+            var expenses = AnalysisResult.Expenses;
+            var importTask = Task.Run(() => _csvImportService.ImportToDatabaseAsync(expenses));
+            var minDelay = Task.Delay(500);
+            await Task.WhenAll(importTask, minDelay);
+
+            var (inserted, skipped) = await importTask;
 
             HasImported = true;
             ImportResultText = skipped > 0
@@ -233,8 +280,16 @@ public partial class CsvAnalysisViewModel : BaseViewModel
         }
         finally
         {
+            IsProcessingCsv = false;
             IsImporting = false;
         }
+    }
+
+    [RelayCommand]
+    public void ShowAllTransactions()
+    {
+        _showAllTransactions = true;
+        ApplyExpenseFilter();
     }
 
     [RelayCommand]
@@ -259,8 +314,6 @@ public partial class CsvAnalysisViewModel : BaseViewModel
 
     private void ApplyExpenseFilter()
     {
-        FilteredExpenses.Clear();
-
         var query = _allStatementExpenses.AsEnumerable();
 
         if (!string.IsNullOrWhiteSpace(SelectedCategoryFilter))
@@ -279,9 +332,21 @@ public partial class CsvAnalysisViewModel : BaseViewModel
             );
         }
 
-        foreach (var exp in query)
+        var matched = query.ToList();
+        FilteredTotalCount = matched.Count;
+
+        bool isFiltered = !string.IsNullOrWhiteSpace(SelectedCategoryFilter) || !string.IsNullOrWhiteSpace(SearchFilter);
+        if (_showAllTransactions || isFiltered || matched.Count <= InitialDisplayLimit)
         {
-            FilteredExpenses.Add(exp);
+            DisplayedExpenses = matched;
+            HasMoreTransactions = false;
+            RemainingTransactionsCount = 0;
+        }
+        else
+        {
+            DisplayedExpenses = matched.Take(InitialDisplayLimit).ToList();
+            HasMoreTransactions = true;
+            RemainingTransactionsCount = matched.Count - InitialDisplayLimit;
         }
     }
 }

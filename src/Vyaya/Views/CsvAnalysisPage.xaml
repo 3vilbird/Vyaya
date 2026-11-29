@@ -358,7 +358,7 @@
                                        FontFamily="OpenSansSemibold"
                                        TextColor="{StaticResource TextSecondary}"/>
                                 <Label Grid.Column="1"
-                                       Text="{Binding FilteredExpenses.Count, StringFormat='{0} items'}"
+                                       Text="{Binding FilteredTotalCount, StringFormat='{0} items'}"
                                        FontSize="11"
                                        TextColor="{StaticResource TextSecondary}"/>
                             </Grid>
@@ -397,7 +397,7 @@
                             </Border>
 
                             <!-- Expenses Item List -->
-                            <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding FilteredExpenses}">
+                            <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding DisplayedExpenses}">
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="models:Expense">
                                         <Border Stroke="{StaticResource CardBorder}"
@@ -442,6 +442,17 @@
                                 </BindableLayout.ItemTemplate>
                             </VerticalStackLayout>
 
+                            <!-- Show All Button when capped -->
+                            <Button Text="{Binding RemainingTransactionsCount, StringFormat='Show {0} More Transactions'}"
+                                    BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                    TextColor="{StaticResource IosBlue}"
+                                    FontSize="13"
+                                    FontFamily="OpenSansSemibold"
+                                    HeightRequest="42"
+                                    CornerRadius="12"
+                                    IsVisible="{Binding HasMoreTransactions}"
+                                    Command="{Binding ShowAllTransactionsCommand}"/>
+
                         </VerticalStackLayout>
                     </Border>
 
@@ -449,5 +460,54 @@
 
             </VerticalStackLayout>
         </ScrollView>
+
+        <!-- Spinning Gears Processing Overlay (shown after picking CSV, before results render) -->
+        <Grid Grid.RowSpan="2"
+              IsVisible="{Binding IsProcessingCsv}"
+              BackgroundColor="#CC0B0C10"
+              ZIndex="999">
+            <Border Stroke="{StaticResource CardBorder}"
+                    StrokeShape="RoundRectangle 24"
+                    BackgroundColor="{StaticResource CardBackground}"
+                    Padding="28,26"
+                    HorizontalOptions="Center"
+                    VerticalOptions="Center"
+                    MaximumWidthRequest="300">
+                <VerticalStackLayout Spacing="16" HorizontalOptions="Center">
+                    <!-- Dual Interlocking Spinning Gears -->
+                    <Grid WidthRequest="84" HeightRequest="70" HorizontalOptions="Center">
+                        <Label x:Name="PrimaryGearIcon"
+                               Text="⚙️"
+                               FontSize="44"
+                               HorizontalOptions="Start"
+                               VerticalOptions="Start"
+                               Margin="4,2,0,0"/>
+                        <Label x:Name="SecondaryGearIcon"
+                               Text="⚙️"
+                               FontSize="26"
+                               HorizontalOptions="End"
+                               VerticalOptions="End"
+                               Margin="0,0,6,2"/>
+                    </Grid>
+
+                    <VerticalStackLayout Spacing="6" HorizontalOptions="Center">
+                        <Label Text="Processing Statement"
+                               FontSize="17"
+                               FontFamily="OpenSansSemibold"
+                               TextColor="{StaticResource TextPrimary}"
+                               HorizontalTextAlignment="Center"/>
+                        <Label Text="{Binding ProcessingStatusText}"
+                               FontSize="12"
+                               TextColor="{StaticResource IosBlue}"
+                               HorizontalTextAlignment="Center"
+                               LineBreakMode="MiddleTruncation"/>
+                        <Label Text="Parsing transactions &amp; categorizing expenses..."
+                               FontSize="11"
+                               TextColor="{StaticResource TextSecondary}"
+                               HorizontalTextAlignment="Center"/>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
     </Grid>
 </ContentPage>
