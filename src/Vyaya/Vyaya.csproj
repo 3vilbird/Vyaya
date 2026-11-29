@@ -43,9 +43,9 @@
 
 	<!-- Production Release Size & Performance Optimizations -->
 	<PropertyGroup Condition="'$(Configuration)' == 'Release' and '$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' == 'android'">
-		<!-- Google R8 Code & Resource Shrinker: strips unused AndroidX and Java classes -->
-		<AndroidEnableCodeShrinking>true</AndroidEnableCodeShrinking>
-		<AndroidUseApkShrinking>true</AndroidUseApkShrinking>
+		<!-- Google R8 Code Shrinker & Obfuscator: shrinks, obfuscates DEX bytecode, and outputs mapping.txt -->
+		<AndroidLinkTool>r8</AndroidLinkTool>
+		<AndroidCreateProguardMappingFile>true</AndroidCreateProguardMappingFile>
 
 		<!-- Profiled AOT: precompiles hot startup paths while avoiding multi-megabyte .so bloat -->
 		<AndroidEnableProfiledAot>true</AndroidEnableProfiledAot>
@@ -54,6 +54,31 @@
 		<PublishTrimmed>true</PublishTrimmed>
 		<TrimMode>partial</TrimMode>
 	</PropertyGroup>
+
+	<ItemGroup Condition="'$(Configuration)' == 'Release' and '$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' == 'android'">
+		<ProguardConfiguration Include="Platforms\Android\proguard-r8.cfg" />
+	</ItemGroup>
+
+	<!-- Enable R8 DEX obfuscation while preserving .NET/Mono runtime & ACW keep rules -->
+	<Target Name="_EnableR8Obfuscation"
+			AfterTargets="_CalculateProguardConfigurationFiles"
+			BeforeTargets="_CompileToDalvik"
+			Condition="'$(Configuration)' == 'Release' and '$(AndroidLinkTool)' == 'r8'">
+		<PropertyGroup>
+			<_CustomR8MappingCfg>$(IntermediateOutputPath)proguard\proguard_mapping.cfg</_CustomR8MappingCfg>
+		</PropertyGroup>
+		<MakeDir Directories="$(IntermediateOutputPath)proguard" />
+		<WriteLinesToFile File="$(_CustomR8MappingCfg)"
+						  Lines='-printmapping "$([System.IO.Path]::GetFullPath(&apos;$(AndroidProguardMappingFile)&apos;))"'
+						  Overwrite="true"
+						  Condition="'$(AndroidProguardMappingFile)' != ''" />
+		<ItemGroup>
+			<_ProguardConfiguration Remove="$(IntermediateOutputPath)proguard\proguard_xamarin.cfg" />
+			<_ProguardConfiguration Remove="$(IntermediateOutputPath)aapt_rules.txt" />
+			<_ProguardConfiguration Include="$(IntermediateOutputPath)aapt_rules.txt" Condition="Exists('$(IntermediateOutputPath)aapt_rules.txt')" />
+			<_ProguardConfiguration Include="$(_CustomR8MappingCfg)" Condition="'$(AndroidProguardMappingFile)' != ''" />
+		</ItemGroup>
+	</Target>
 
 	<ItemGroup>
 		<!-- App Icon -->
