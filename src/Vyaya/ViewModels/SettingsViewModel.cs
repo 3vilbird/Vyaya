@@ -22,6 +22,12 @@ public partial class SettingsViewModel : BaseViewModel
     [ObservableProperty]
     private string _databasePath = string.Empty;
 
+    [ObservableProperty]
+    private string _displayVersion = string.Empty;
+
+    [ObservableProperty]
+    private string _appVersion = string.Empty;
+
     public SettingsViewModel(
         IExpenseService expenseService,
         IExpenseRepository expenseRepository,
@@ -31,6 +37,22 @@ public partial class SettingsViewModel : BaseViewModel
         _expenseRepository = expenseRepository;
         _exportService = exportService;
         Title = "Settings & Export";
+
+        LoadAppVersionInfo();
+    }
+
+    private void LoadAppVersionInfo()
+    {
+        try
+        {
+            DisplayVersion = AppInfo.Current.VersionString;
+            AppVersion = AppInfo.Current.BuildString;
+        }
+        catch
+        {
+            DisplayVersion = typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
+            AppVersion = "-";
+        }
     }
 
     [RelayCommand]
