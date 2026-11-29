@@ -1,0 +1,453 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:Vyaya.ViewModels"
+             xmlns:models="clr-namespace:Vyaya.Models"
+             xmlns:conv="clr-namespace:Vyaya.Converters"
+             x:Class="Vyaya.Views.CsvAnalysisPage"
+             x:DataType="vm:CsvAnalysisViewModel"
+             Title="Statement Analysis"
+             BackgroundColor="{StaticResource PageBackground}">
+
+    <ContentPage.Resources>
+        <ResourceDictionary>
+            <conv:InvertedBoolConverter x:Key="InvertedBoolConverter"/>
+            <conv:CountToVisibilityConverter x:Key="CountToVisibilityConverter"/>
+            <conv:HexToColorConverter x:Key="HexToColorConverter"/>
+            <conv:StringNotNullOrEmptyConverter x:Key="StringNotNullOrEmptyConverter"/>
+        </ResourceDictionary>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- Top Navigation / Action Bar -->
+        <Border Grid.Row="0"
+                Stroke="Transparent"
+                BackgroundColor="{StaticResource CardBackground}"
+                Padding="16,10">
+            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                    <Label Text="{Binding StatementTitle}"
+                           FontSize="18"
+                           FontFamily="OpenSansSemibold"
+                           TextColor="{StaticResource TextPrimary}"
+                           LineBreakMode="TailTruncation"/>
+                    <Label Text="{Binding FileName}"
+                           FontSize="11"
+                           TextColor="{StaticResource TextSecondary}"
+                           LineBreakMode="MiddleTruncation"
+                           IsVisible="{Binding FileName, Converter={StaticResource StringNotNullOrEmptyConverter}}"/>
+                </VerticalStackLayout>
+
+                <Button Grid.Column="1"
+                        Text="Upload CSV 📂"
+                        FontSize="12"
+                        FontFamily="OpenSansSemibold"
+                        BackgroundColor="{StaticResource CardBackgroundElevated}"
+                        TextColor="{StaticResource IosBlue}"
+                        CornerRadius="14"
+                        Padding="12,6"
+                        HeightRequest="36"
+                        Command="{Binding PickAndAnalyzeCsvCommand}"/>
+            </Grid>
+        </Border>
+
+        <!-- Main Scrollable Body -->
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="16,12,16,30" Spacing="16">
+
+                <!-- Error Banner -->
+                <Border Stroke="#50FF453A"
+                        StrokeShape="RoundRectangle 14"
+                        BackgroundColor="#20FF453A"
+                        Padding="14,10"
+                        IsVisible="{Binding HasError}">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Label Text="⚠️" FontSize="16" VerticalOptions="Center" Margin="0,0,8,0"/>
+                        <Label Grid.Column="1" Text="{Binding ErrorMessage}" FontSize="12" TextColor="#FF453A" VerticalOptions="Center"/>
+                    </Grid>
+                </Border>
+
+                <!-- Initial Empty / Pick File Prompt -->
+                <Border Stroke="{StaticResource CardBorder}"
+                        StrokeShape="RoundRectangle 22"
+                        BackgroundColor="{StaticResource CardBackground}"
+                        Padding="24,28"
+                        IsVisible="{Binding HasData, Converter={StaticResource InvertedBoolConverter}}">
+                    <VerticalStackLayout Spacing="16" HorizontalOptions="Center" VerticalOptions="Center">
+                        <Border WidthRequest="72" HeightRequest="72"
+                                StrokeShape="RoundRectangle 24"
+                                Stroke="Transparent"
+                                BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                HorizontalOptions="Center">
+                            <Label Text="📊" FontSize="36" HorizontalOptions="Center" VerticalOptions="Center"/>
+                        </Border>
+
+                        <VerticalStackLayout Spacing="6" HorizontalOptions="Center">
+                            <Label Text="Upload Statement CSV"
+                                   FontSize="20"
+                                   FontFamily="OpenSansSemibold"
+                                   TextColor="{StaticResource TextPrimary}"
+                                   HorizontalTextAlignment="Center"/>
+                            <Label Text="Upload your PhonePe statement or any expense CSV file. Vyaya will automatically parse expenses, categorize spending, and draw the category pie chart."
+                                   FontSize="13"
+                                   TextColor="{StaticResource TextSecondary}"
+                                   HorizontalTextAlignment="Center"
+                                   LineBreakMode="WordWrap"
+                                   MaximumWidthRequest="320"/>
+                        </VerticalStackLayout>
+
+                        <Button Text="Choose CSV Statement File 📂"
+                                BackgroundColor="{StaticResource IosBlue}"
+                                TextColor="{StaticResource White}"
+                                FontFamily="OpenSansSemibold"
+                                FontSize="14"
+                                HeightRequest="48"
+                                CornerRadius="16"
+                                Padding="20,0"
+                                HorizontalOptions="Center"
+                                Command="{Binding PickAndAnalyzeCsvCommand}"/>
+
+                        <!-- Privacy Note -->
+                        <HorizontalStackLayout Spacing="6" HorizontalOptions="Center" Margin="0,8,0,0">
+                            <Label Text="🔒" FontSize="12" VerticalOptions="Center"/>
+                            <Label Text="100% processed locally on this device" FontSize="11" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- ANALYSIS RESULTS CONTENT (When HasData == true) -->
+                <VerticalStackLayout Spacing="16" IsVisible="{Binding HasData}">
+
+                    <!-- Duration & Metadata Pill -->
+                    <Border Stroke="{StaticResource CardBorder}"
+                            StrokeShape="RoundRectangle 16"
+                            BackgroundColor="{StaticResource CardBackgroundElevated}"
+                            Padding="14,10"
+                            IsVisible="{Binding Duration, Converter={StaticResource StringNotNullOrEmptyConverter}}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" VerticalOptions="Center">
+                            <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                <Label Text="📅" FontSize="14" VerticalOptions="Center"/>
+                                <Label Text="Statement Period:" FontSize="12" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                                <Label Text="{Binding Duration}" FontSize="12" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
+                            </HorizontalStackLayout>
+
+                            <Label Grid.Column="2"
+                                   Text="{Binding TotalExpensesCount, StringFormat='{0} Txns'}"
+                                   FontSize="12"
+                                   FontFamily="OpenSansSemibold"
+                                   TextColor="{StaticResource IosBlue}"
+                                   VerticalOptions="Center"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Interactive Category Donut / Pie Chart Card -->
+                    <Border Stroke="{StaticResource CardBorder}"
+                            StrokeShape="RoundRectangle 22"
+                            BackgroundColor="{StaticResource CardBackground}"
+                            Padding="18,16">
+                        <VerticalStackLayout Spacing="14">
+
+                            <!-- Header -->
+                            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                    <Label Text="EXPENSE BREAKDOWN BY CATEGORY"
+                                           FontSize="11"
+                                           CharacterSpacing="1"
+                                           FontFamily="OpenSansSemibold"
+                                           TextColor="{StaticResource TextSecondary}"/>
+                                    <Label Text="Category Spending Share"
+                                           FontSize="14"
+                                           FontFamily="OpenSansSemibold"
+                                           TextColor="{StaticResource TextPrimary}"/>
+                                </VerticalStackLayout>
+
+                                <Label Grid.Column="1"
+                                       Text="{Binding TotalAmountFormatted}"
+                                       FontSize="16"
+                                       FontFamily="OpenSansSemibold"
+                                       TextColor="{StaticResource IosBlue}"
+                                       VerticalOptions="Center"/>
+                            </Grid>
+
+                            <!-- Custom GraphicsView Donut Chart -->
+                            <GraphicsView Drawable="{Binding ChartDrawable}"
+                                          HeightRequest="210"
+                                          WidthRequest="210"
+                                          HorizontalOptions="Center"/>
+
+                            <!-- Active Category Legend List with Vibrant Colored Markers -->
+                            <VerticalStackLayout Spacing="8" Margin="0,4,0,0" BindableLayout.ItemsSource="{Binding CurrentChartSegments}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ChartSegment">
+                                        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8" VerticalOptions="Center">
+                                            <!-- Color dot -->
+                                            <Border WidthRequest="10"
+                                                    HeightRequest="10"
+                                                    StrokeShape="RoundRectangle 5"
+                                                    Stroke="Transparent"
+                                                    BackgroundColor="{Binding ColorHex, Converter={StaticResource HexToColorConverter}}"
+                                                    VerticalOptions="Center"/>
+
+                                            <Label Grid.Column="1" Text="{Binding Icon}" FontSize="14" VerticalOptions="Center"/>
+                                            <Label Grid.Column="2" Text="{Binding Name}" FontSize="13" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
+
+                                            <HorizontalStackLayout Grid.Column="3" Spacing="6" VerticalOptions="Center">
+                                                <Label Text="{Binding FormattedAmount}" FontSize="13" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextPrimary}"/>
+                                                <Label Text="{Binding FormattedPercentage, StringFormat='({0})'}" FontSize="12" TextColor="{StaticResource TextSecondary}"/>
+                                            </HorizontalStackLayout>
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Spending Summary Metrics Grid -->
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                        <Border Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 14" BackgroundColor="{StaticResource CardBackground}" Padding="12,10">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="Total Spend" FontSize="11" TextColor="{StaticResource TextSecondary}"/>
+                                <Label Text="{Binding TotalAmountFormatted}" FontSize="15" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextPrimary}" LineBreakMode="TailTruncation"/>
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border Grid.Column="1" Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 14" BackgroundColor="{StaticResource CardBackground}" Padding="12,10">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="Transactions" FontSize="11" TextColor="{StaticResource TextSecondary}"/>
+                                <Label Text="{Binding TotalExpensesCount}" FontSize="15" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextPrimary}"/>
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border Grid.Column="2" Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 14" BackgroundColor="{StaticResource CardBackground}" Padding="12,10">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="Avg Expense" FontSize="11" TextColor="{StaticResource TextSecondary}"/>
+                                <Label Text="{Binding AverageAmountFormatted}" FontSize="15" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextPrimary}" LineBreakMode="TailTruncation"/>
+                            </VerticalStackLayout>
+                        </Border>
+                    </Grid>
+
+                    <!-- Save / Import into SQLite Ledger Action Card -->
+                    <Border Stroke="{StaticResource CardBorder}"
+                            StrokeShape="RoundRectangle 18"
+                            BackgroundColor="{StaticResource CardBackground}"
+                            Padding="16,14">
+                        <VerticalStackLayout Spacing="10">
+                            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                    <Label Text="PERSIST TO VYAYA LEDGER"
+                                           FontSize="11"
+                                           CharacterSpacing="1"
+                                           FontFamily="OpenSansSemibold"
+                                           TextColor="{StaticResource TextSecondary}"/>
+                                    <Label Text="Save to Local Expense History"
+                                           FontSize="14"
+                                           FontFamily="OpenSansSemibold"
+                                           TextColor="{StaticResource TextPrimary}"/>
+                                </VerticalStackLayout>
+
+                                <Border Grid.Column="1"
+                                        StrokeShape="RoundRectangle 10"
+                                        BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                        Padding="8,4"
+                                        VerticalOptions="Center">
+                                    <Label Text="Duplicate Safe 🛡️" FontSize="10" TextColor="{StaticResource IosGreen}"/>
+                                </Border>
+                            </Grid>
+
+                            <Label Text="Import these statement transactions into your offline SQLite database. Existing transactions will be skipped automatically."
+                                   FontSize="12"
+                                   TextColor="{StaticResource TextSecondary}"/>
+
+                            <Button Text="{Binding HasImported, Converter={StaticResource InvertedBoolConverter}, StringFormat='Import {0} Expenses to Ledger 💾'}"
+                                    BackgroundColor="{StaticResource IosGreen}"
+                                    TextColor="{StaticResource White}"
+                                    FontFamily="OpenSansSemibold"
+                                    FontSize="14"
+                                    HeightRequest="46"
+                                    CornerRadius="14"
+                                    Command="{Binding ImportToLedgerCommand}"
+                                    IsEnabled="{Binding IsImporting, Converter={StaticResource InvertedBoolConverter}}"
+                                    IsVisible="{Binding HasImported, Converter={StaticResource InvertedBoolConverter}}"/>
+
+                            <!-- Success Banner -->
+                            <Border Stroke="#4030D158"
+                                    StrokeShape="RoundRectangle 12"
+                                    BackgroundColor="#1830D158"
+                                    Padding="12,8"
+                                    IsVisible="{Binding HasImported}">
+                                <Label Text="{Binding ImportResultText}"
+                                       FontSize="12"
+                                       TextColor="{StaticResource IosGreen}"
+                                       FontFamily="OpenSansSemibold"
+                                       HorizontalTextAlignment="Center"/>
+                            </Border>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Category Breakdown List with Interactive Filter -->
+                    <Border Stroke="{StaticResource CardBorder}"
+                            StrokeShape="RoundRectangle 20"
+                            BackgroundColor="{StaticResource CardBackground}"
+                            Padding="18,16">
+                        <VerticalStackLayout Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                                <Label Text="CATEGORIES SUMMARY"
+                                       FontSize="11"
+                                       CharacterSpacing="1"
+                                       FontFamily="OpenSansSemibold"
+                                       TextColor="{StaticResource TextSecondary}"/>
+                                <Label Grid.Column="1"
+                                       Text="Tap to filter"
+                                       FontSize="11"
+                                       TextColor="{StaticResource TextTertiary}"/>
+                            </Grid>
+
+                            <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding CategoryBreakdown}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="models:CategoryExpenseSummary">
+                                        <Border Stroke="Transparent"
+                                                BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                                StrokeShape="RoundRectangle 12"
+                                                Padding="12,10">
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:CsvAnalysisViewModel}}, Path=SelectCategoryFilterCommand}"
+                                                                      CommandParameter="{Binding CategoryName}"/>
+                                            </Border.GestureRecognizers>
+                                            <VerticalStackLayout Spacing="6">
+                                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" VerticalOptions="Center">
+                                                    <!-- Icon -->
+                                                    <Label Text="{Binding Icon}" FontSize="18" VerticalOptions="Center"/>
+
+                                                    <!-- Name & Count -->
+                                                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
+                                                        <Label Text="{Binding CategoryName}" FontSize="13" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextPrimary}"/>
+                                                        <Label Text="{Binding Count, StringFormat='{0} transactions'}" FontSize="11" TextColor="{StaticResource TextSecondary}"/>
+                                                    </VerticalStackLayout>
+
+                                                    <!-- Amount & Percentage -->
+                                                    <VerticalStackLayout Grid.Column="2" VerticalOptions="Center" HorizontalOptions="End" Spacing="1">
+                                                        <Label Text="{Binding FormattedAmount}" FontSize="13" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextPrimary}" HorizontalTextAlignment="End"/>
+                                                        <Label Text="{Binding FormattedPercentage}" FontSize="11" TextColor="{StaticResource TextSecondary}" HorizontalTextAlignment="End"/>
+                                                    </VerticalStackLayout>
+                                                </Grid>
+
+                                                <!-- Visual Progress Bar -->
+                                                <ProgressBar Progress="{Binding Percentage, StringFormat='{0}'}"
+                                                             ProgressColor="{Binding ColorHex, Converter={StaticResource HexToColorConverter}}"
+                                                             HeightRequest="4"/>
+                                            </VerticalStackLayout>
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Transactions List Card -->
+                    <Border Stroke="{StaticResource CardBorder}"
+                            StrokeShape="RoundRectangle 20"
+                            BackgroundColor="{StaticResource CardBackground}"
+                            Padding="16,14">
+                        <VerticalStackLayout Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                                <Label Text="STATEMENT TRANSACTIONS"
+                                       FontSize="11"
+                                       CharacterSpacing="1"
+                                       FontFamily="OpenSansSemibold"
+                                       TextColor="{StaticResource TextSecondary}"/>
+                                <Label Grid.Column="1"
+                                       Text="{Binding FilteredExpenses.Count, StringFormat='{0} items'}"
+                                       FontSize="11"
+                                       TextColor="{StaticResource TextSecondary}"/>
+                            </Grid>
+
+                            <!-- Search Filter Input -->
+                            <Border Stroke="{StaticResource CardBorder}"
+                                    StrokeShape="RoundRectangle 12"
+                                    BackgroundColor="{StaticResource InputBackground}"
+                                    Padding="10,0">
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <Label Text="🔍" FontSize="14" VerticalOptions="Center" Margin="0,0,8,0"/>
+                                    <Entry Grid.Column="1"
+                                           Placeholder="Search merchant, note, or ID..."
+                                           PlaceholderColor="{StaticResource TextTertiary}"
+                                           TextColor="{StaticResource TextPrimary}"
+                                           Text="{Binding SearchFilter}"
+                                           FontSize="13"
+                                           HeightRequest="42"/>
+                                </Grid>
+                            </Border>
+
+                            <!-- Active Filter Chip -->
+                            <Border Stroke="{StaticResource IosBlue}"
+                                    StrokeShape="RoundRectangle 12"
+                                    BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                    Padding="10,6"
+                                    HorizontalOptions="Start"
+                                    IsVisible="{Binding SelectedCategoryFilter, Converter={StaticResource StringNotNullOrEmptyConverter}}">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding ClearCategoryFilterCommand}"/>
+                                </Border.GestureRecognizers>
+                                <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                    <Label Text="{Binding SelectedCategoryFilter, StringFormat='Category: {0}'}" FontSize="12" TextColor="{StaticResource IosBlue}" VerticalOptions="Center"/>
+                                    <Label Text="✕" FontSize="11" TextColor="{StaticResource IosBlue}" VerticalOptions="Center"/>
+                                </HorizontalStackLayout>
+                            </Border>
+
+                            <!-- Expenses Item List -->
+                            <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding FilteredExpenses}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="models:Expense">
+                                        <Border Stroke="{StaticResource CardBorder}"
+                                                StrokeShape="RoundRectangle 12"
+                                                BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                                Padding="12,10">
+                                            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                                                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                                    <!-- Merchant -->
+                                                    <Label Text="{Binding DisplayTitle}"
+                                                           FontSize="13"
+                                                           FontFamily="OpenSansSemibold"
+                                                           TextColor="{StaticResource TextPrimary}"
+                                                           LineBreakMode="TailTruncation"/>
+
+                                                    <!-- Date & Category -->
+                                                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                                        <Label Text="{Binding FormattedDateTime}" FontSize="11" TextColor="{StaticResource TextSecondary}"/>
+                                                        <Label Text="•" FontSize="10" TextColor="{StaticResource TextTertiary}"/>
+                                                        <Label Text="{Binding Category}" FontSize="11" TextColor="{StaticResource IosBlue}"/>
+                                                    </HorizontalStackLayout>
+
+                                                    <!-- Payment ID (UTR / Reference) -->
+                                                    <Label Text="{Binding PaymentReference, StringFormat='Ref: {0}'}"
+                                                           FontSize="10"
+                                                           TextColor="{StaticResource TextTertiary}"
+                                                           LineBreakMode="MiddleTruncation"
+                                                           IsVisible="{Binding PaymentReference, Converter={StaticResource StringNotNullOrEmptyConverter}}"/>
+                                                </VerticalStackLayout>
+
+                                                <!-- Amount -->
+                                                <Label Grid.Column="1"
+                                                       Text="{Binding FormattedAmount}"
+                                                       FontSize="15"
+                                                       FontFamily="OpenSansSemibold"
+                                                       TextColor="{StaticResource TextPrimary}"
+                                                       VerticalOptions="Center"
+                                                       HorizontalTextAlignment="End"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+
+                        </VerticalStackLayout>
+                    </Border>
+
+                </VerticalStackLayout>
+
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

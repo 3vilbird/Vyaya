@@ -22,6 +22,12 @@ Vyaya is a modern, **local-first personal expense tracker** for Android built wi
    - **Zero telemetry or data tracking**: Your financial privacy is completely preserved offline.
 3. **Streamlined Expense Recording**:
    - Record expenses quickly with amounts, payment methods, categories, notes, and custom dates.
+4. **Statement CSV Upload & Pie Chart Analysis**:
+   - Upload PhonePe statement CSVs (or Vyaya CSV files) directly from your device.
+   - Automatically parses date, time, merchant/particulars, transaction ID, UTR, and debit amounts.
+   - Smart keyword-based auto-categorization into Food, Groceries, Travel, Health, Bills, Utilities, Entertainment, Shopping, etc.
+   - Interactive Apple-style Donut/Pie Chart displaying category spending shares, percentage breakdowns, key metrics, and filterable transactions.
+   - 100% offline and duplicate-safe import into your local SQLite ledger.
 
 ---
 
@@ -213,6 +219,12 @@ adb devices
 dotnet build src/Vyaya/Vyaya.csproj -t:Run -f net10.0-android
 ```
 dotnet build -t:Run -f net10.0-android
+
+
+```bash
+dotnet build src/Vyaya/Vyaya.csproj -f net10.0-android -t:Run
+
+```
 
 for less size
 

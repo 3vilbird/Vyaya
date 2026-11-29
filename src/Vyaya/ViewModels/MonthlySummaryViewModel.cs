@@ -295,6 +295,12 @@ public partial class MonthlySummaryViewModel : BaseViewModel
     }
 
     [RelayCommand]
+    public async Task OpenCsvAnalysisAsync()
+    {
+        await Shell.Current.GoToAsync("csvAnalysis");
+    }
+
+    [RelayCommand]
     public async Task PreviousMonthAsync()
     {
         var currentDate = new DateTime(SelectedYear, SelectedMonth, 1).AddMonths(-1);

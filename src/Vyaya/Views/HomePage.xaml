@@ -109,6 +109,37 @@
                     </Grid>
                 </Border>
 
+                <!-- Secondary Action Card: Upload Statement CSV -->
+                <Border Stroke="{StaticResource CardBorder}"
+                        StrokeShape="RoundRectangle 18"
+                        BackgroundColor="{StaticResource CardBackground}"
+                        Padding="16,14">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding OpenCsvAnalysisCommand}"/>
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" VerticalOptions="Center">
+                        <Border WidthRequest="44" HeightRequest="44"
+                                StrokeShape="RoundRectangle 12"
+                                Stroke="Transparent"
+                                BackgroundColor="#2030D158">
+                            <Label Text="📊" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center"/>
+                        </Border>
+
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                            <Label Text="Upload Statement CSV" FontSize="16" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextPrimary}"/>
+                            <Label Text="Import PhonePe CSV &amp; view category pie chart" FontSize="12" TextColor="{StaticResource TextSecondary}"/>
+                        </VerticalStackLayout>
+
+                        <Border Grid.Column="2"
+                                StrokeShape="RoundRectangle 10"
+                                BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                Padding="12,6"
+                                VerticalOptions="Center">
+                            <Label Text="Upload" FontSize="13" FontFamily="OpenSansSemibold" TextColor="{StaticResource IosGreen}"/>
+                        </Border>
+                    </Grid>
+                </Border>
+
                 <!-- Top Categories Section (if any) -->
                 <VerticalStackLayout Spacing="10" IsVisible="{Binding TopCategories.Count, Converter={StaticResource CountToVisibilityConverter}}">
                     <Grid ColumnDefinitions="*,Auto" Margin="4,0">

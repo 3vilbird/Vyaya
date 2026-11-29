@@ -142,4 +142,19 @@ public class ExpenseRepository : IExpenseRepository
         await _database.InitializeAsync();
         return await _database.Connection.DeleteAllAsync<Expense>();
     }
+
+    public async Task<int> InsertAllAsync(IEnumerable<Expense> expenses)
+    {
+        await _database.InitializeAsync();
+        return await _database.Connection.InsertAllAsync(expenses);
+    }
+
+    public async Task<Expense?> GetByPaymentReferenceAsync(string paymentReference)
+    {
+        if (string.IsNullOrWhiteSpace(paymentReference))
+            return null;
+        await _database.InitializeAsync();
+        return await _database.Connection.Table<Expense>()
+            .FirstOrDefaultAsync(e => e.PaymentReference == paymentReference);
+    }
 }
