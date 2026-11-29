@@ -142,6 +142,32 @@
                 </VerticalStackLayout>
             </Border>
 
+            <!-- App Version Info -->
+            <Border Stroke="{StaticResource CardBorder}"
+                    StrokeShape="RoundRectangle 18"
+                    BackgroundColor="{StaticResource CardBackground}"
+                    Padding="18,16">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="APP INFORMATION"
+                           FontSize="11"
+                           CharacterSpacing="1"
+                           FontFamily="OpenSansSemibold"
+                           TextColor="{StaticResource TextSecondary}"/>
+
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Display Version" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                        <Label Grid.Column="1" Text="{Binding DisplayVersion}" FontSize="14" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextPrimary}"/>
+                    </Grid>
+
+                    <BoxView HeightRequest="1" Color="{StaticResource CardBorder}"/>
+
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="App Version (Build)" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                        <Label Grid.Column="1" Text="{Binding AppVersion}" FontSize="14" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextPrimary}"/>
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>
