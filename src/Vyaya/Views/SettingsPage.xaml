@@ -90,6 +90,32 @@
                 </VerticalStackLayout>
             </Border>
 
+            <!-- Import Actions Card -->
+            <Border Stroke="{StaticResource CardBorder}"
+                    StrokeShape="RoundRectangle 18"
+                    BackgroundColor="{StaticResource CardBackground}"
+                    Padding="18,16">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="DATA IMPORT &amp; STATEMENTS"
+                           FontSize="11"
+                           CharacterSpacing="1"
+                           FontFamily="OpenSansSemibold"
+                           TextColor="{StaticResource TextSecondary}"/>
+
+                    <Label Text="Upload and analyze your PhonePe statement or Vyaya CSV files to view category pie charts and import transactions."
+                           FontSize="12"
+                           TextColor="{StaticResource TextSecondary}"/>
+
+                    <Button Text="Upload CSV Statement 📥"
+                            BackgroundColor="{StaticResource CardBackgroundElevated}"
+                            TextColor="{StaticResource IosGreen}"
+                            FontSize="14"
+                            HeightRequest="48"
+                            CornerRadius="14"
+                            Command="{Binding OpenCsvAnalysisCommand}"/>
+                </VerticalStackLayout>
+            </Border>
+
             <!-- Danger Zone: Reset Database -->
             <Border Stroke="#50FF453A"
                     StrokeShape="RoundRectangle 18"

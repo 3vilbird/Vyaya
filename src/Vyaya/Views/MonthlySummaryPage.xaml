@@ -232,15 +232,25 @@
                     </VerticalStackLayout>
                 </VerticalStackLayout>
 
-                <!-- Export Button -->
-                <Button Text="Export Month's Expenses 📄"
-                        BackgroundColor="{StaticResource CardBackgroundElevated}"
-                        TextColor="{StaticResource IosBlue}"
-                        FontSize="14"
-                        HeightRequest="48"
-                        CornerRadius="14"
-                        Command="{Binding ExportMonthCommand}"
-                        Margin="0,8,0,0"/>
+                <!-- Export & CSV Import Buttons Grid -->
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,8,0,0">
+                    <Button Text="Export Month 📄"
+                            BackgroundColor="{StaticResource CardBackgroundElevated}"
+                            TextColor="{StaticResource IosBlue}"
+                            FontSize="13"
+                            HeightRequest="48"
+                            CornerRadius="14"
+                            Command="{Binding ExportMonthCommand}"/>
+
+                    <Button Grid.Column="1"
+                            Text="Upload CSV 📊"
+                            BackgroundColor="{StaticResource CardBackgroundElevated}"
+                            TextColor="{StaticResource IosGreen}"
+                            FontSize="13"
+                            HeightRequest="48"
+                            CornerRadius="14"
+                            Command="{Binding OpenCsvAnalysisCommand}"/>
+                </Grid>
 
             </VerticalStackLayout>
         </ScrollView>

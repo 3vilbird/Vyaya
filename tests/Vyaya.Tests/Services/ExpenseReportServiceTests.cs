@@ -32,6 +32,9 @@ public class MockExpenseRepository : IExpenseRepository
         Task.FromResult(Expenses.ToList());
     public Task<int> GetCountAsync() => Task.FromResult(Expenses.Count);
     public Task<int> ClearAllAsync() { Expenses.Clear(); return Task.FromResult(1); }
+    public Task<int> InsertAllAsync(IEnumerable<Expense> expenses) { Expenses.AddRange(expenses); return Task.FromResult(expenses.Count()); }
+    public Task<Expense?> GetByPaymentReferenceAsync(string paymentReference) =>
+        Task.FromResult(Expenses.FirstOrDefault(e => e.PaymentReference == paymentReference));
 }
 
 public class MockCategoryRepository : ICategoryRepository

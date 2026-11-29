@@ -16,4 +16,6 @@ public interface IExpenseRepository
     Task<List<Expense>> SearchAsync(string? query, string? category = null, PaymentMethod? method = null, ExpenseStatus? status = null);
     Task<int> GetCountAsync();
     Task<int> ClearAllAsync();
+    Task<int> InsertAllAsync(IEnumerable<Expense> expenses);
+    Task<Expense?> GetByPaymentReferenceAsync(string paymentReference);
 }

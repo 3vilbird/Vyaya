@@ -33,6 +33,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<IExpenseService, ExpenseService>();
         builder.Services.AddSingleton<IExpenseReportService, ExpenseReportService>();
         builder.Services.AddSingleton<IExportService, ExportService>();
+        builder.Services.AddSingleton<ICsvImportService, CsvImportService>();
 
         // ViewModels
         builder.Services.AddTransient<HomeViewModel>();
@@ -41,6 +42,7 @@ public static class MauiProgram
         builder.Services.AddTransient<ExpenseDetailViewModel>();
         builder.Services.AddTransient<MonthlySummaryViewModel>();
         builder.Services.AddTransient<SettingsViewModel>();
+        builder.Services.AddTransient<CsvAnalysisViewModel>();
 
         // Views
         builder.Services.AddTransient<HomePage>();
@@ -49,6 +51,7 @@ public static class MauiProgram
         builder.Services.AddTransient<ExpenseDetailPage>();
         builder.Services.AddTransient<MonthlySummaryPage>();
         builder.Services.AddTransient<SettingsPage>();
+        builder.Services.AddTransient<CsvAnalysisPage>();
 
         return builder.Build();
     }

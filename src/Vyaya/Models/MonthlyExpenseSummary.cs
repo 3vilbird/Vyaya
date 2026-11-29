@@ -56,6 +56,7 @@ public class ChartSegment
     }
 
     public string FormattedPercentage => $"{Percentage:0.0}%";
+    public double ProgressRatio => Math.Clamp(Percentage / 100.0, 0.0, 1.0);
 }
 
 public class CategoryExpenseSummary
@@ -79,6 +80,7 @@ public class CategoryExpenseSummary
     }
 
     public string FormattedPercentage => $"{Percentage:0.0}%";
+    public double ProgressRatio => Math.Clamp(Percentage / 100.0, 0.0, 1.0);
 }
 
 public class PaymentMethodExpenseSummary
@@ -103,4 +105,5 @@ public class PaymentMethodExpenseSummary
     }
 
     public string FormattedPercentage => $"{Percentage:0.0}%";
+    public double ProgressRatio => Math.Clamp(Percentage / 100.0, 0.0, 1.0);
 }

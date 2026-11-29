@@ -88,6 +88,12 @@ public partial class HomeViewModel : BaseViewModel
     }
 
     [RelayCommand]
+    public async Task OpenCsvAnalysisAsync()
+    {
+        await Shell.Current.GoToAsync("csvAnalysis");
+    }
+
+    [RelayCommand]
     public async Task ViewAllExpensesAsync()
     {
         await Shell.Current.GoToAsync("///expenses");

@@ -21,9 +21,10 @@ public class ExpenseRepository : IExpenseRepository
     public async Task<List<Expense>> GetAllAsync()
     {
         await _database.InitializeAsync();
-        return await _database.Connection.Table<Expense>()
+        var all = await _database.Connection.Table<Expense>().ToListAsync();
+        return all
             .OrderByDescending(e => e.ExpenseDateUtc ?? e.CreatedAtUtc)
-            .ToListAsync();
+            .ToList();
     }
 
     public async Task<List<Expense>> GetByMonthAsync(int year, int month)
@@ -141,5 +142,20 @@ public class ExpenseRepository : IExpenseRepository
     {
         await _database.InitializeAsync();
         return await _database.Connection.DeleteAllAsync<Expense>();
+    }
+
+    public async Task<int> InsertAllAsync(IEnumerable<Expense> expenses)
+    {
+        await _database.InitializeAsync();
+        return await _database.Connection.InsertAllAsync(expenses);
+    }
+
+    public async Task<Expense?> GetByPaymentReferenceAsync(string paymentReference)
+    {
+        if (string.IsNullOrWhiteSpace(paymentReference))
+            return null;
+        await _database.InitializeAsync();
+        return await _database.Connection.Table<Expense>()
+            .FirstOrDefaultAsync(e => e.PaymentReference == paymentReference);
     }
 }

@@ -86,6 +86,12 @@ public partial class SettingsViewModel : BaseViewModel
     }
 
     [RelayCommand]
+    public async Task OpenCsvAnalysisAsync()
+    {
+        await Shell.Current.GoToAsync("csvAnalysis");
+    }
+
+    [RelayCommand]
     public async Task ClearAllDataAsync()
     {
         if (Shell.Current == null)
