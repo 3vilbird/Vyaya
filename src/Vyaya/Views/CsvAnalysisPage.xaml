@@ -260,7 +260,7 @@
                                    FontSize="12"
                                    TextColor="{StaticResource TextSecondary}"/>
 
-                            <Button Text="{Binding HasImported, Converter={StaticResource InvertedBoolConverter}, StringFormat='Import {0} Expenses to Ledger 💾'}"
+                            <Button Text="{Binding TotalExpensesCount, StringFormat='Import {0} Expenses to Ledger 💾'}"
                                     BackgroundColor="{StaticResource IosGreen}"
                                     TextColor="{StaticResource White}"
                                     FontFamily="OpenSansSemibold"
@@ -334,7 +334,7 @@
                                                 </Grid>
 
                                                 <!-- Visual Progress Bar -->
-                                                <ProgressBar Progress="{Binding Percentage, StringFormat='{0}'}"
+                                                <ProgressBar Progress="{Binding ProgressRatio}"
                                                              ProgressColor="{Binding ColorHex, Converter={StaticResource HexToColorConverter}}"
                                                              HeightRequest="4"/>
                                             </VerticalStackLayout>

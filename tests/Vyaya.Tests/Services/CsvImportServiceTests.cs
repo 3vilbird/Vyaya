@@ -168,4 +168,42 @@ Date,Time,Transaction Details,Transaction ID,UTR,Transaction Type,Credit/debit i
         Assert.Equal(1, skipped);
         Assert.Equal(3, _expenseRepo.Expenses.Count);
     }
+
+    [Fact]
+    public async Task ImportToDatabaseAsync_WithRealSqliteRepository_InsertsAndDeduplicatesWithoutOrderByError()
+    {
+        var tempDbPath = Path.Combine(Path.GetTempPath(), $"vyaya_test_{Guid.NewGuid():N}.db3");
+        try
+        {
+            var db = new AppDatabase(tempDbPath);
+            var expenseRepo = new ExpenseRepository(db);
+            var categoryRepo = new CategoryRepository(db);
+            var service = new CsvImportService(expenseRepo, categoryRepo);
+
+            var csv = @"Date,Time,Transaction Details,Transaction ID,UTR,Transaction Type,Credit/debit instrument,Amount,,,,
+""Nov 20, 2026"",7:20 PM,Paid to ROSHAN,T2611201920307648796771,8625961210,DEBIT,Paid by XXXX249490,100,,,,
+""Nov 19, 2026"",6:34 PM,Paid to Amazon Pay Groceries,T2611191834365497068999,281067148240,DEBIT,Paid by 653047XXXXXXXX44,176,,,,";
+
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+            var parsed = await service.ProcessCsvStreamAsync(stream, "test.csv");
+
+            var (insertedFirst, skippedFirst) = await service.ImportToDatabaseAsync(parsed.Expenses);
+            Assert.Equal(2, insertedFirst);
+            Assert.Equal(0, skippedFirst);
+
+            // Second import must query SQLite via GetAllAsync() and deduplicate cleanly
+            var (insertedSecond, skippedSecond) = await service.ImportToDatabaseAsync(parsed.Expenses);
+            Assert.Equal(0, insertedSecond);
+            Assert.Equal(2, skippedSecond);
+
+            var all = await expenseRepo.GetAllAsync();
+            Assert.Equal(2, all.Count);
+            Assert.Equal("ROSHAN", all[0].MerchantName);
+        }
+        finally
+        {
+            if (File.Exists(tempDbPath))
+                File.Delete(tempDbPath);
+        }
+    }
 }

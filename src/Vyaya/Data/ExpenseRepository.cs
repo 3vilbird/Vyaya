@@ -21,9 +21,10 @@ public class ExpenseRepository : IExpenseRepository
     public async Task<List<Expense>> GetAllAsync()
     {
         await _database.InitializeAsync();
-        return await _database.Connection.Table<Expense>()
+        var all = await _database.Connection.Table<Expense>().ToListAsync();
+        return all
             .OrderByDescending(e => e.ExpenseDateUtc ?? e.CreatedAtUtc)
-            .ToListAsync();
+            .ToList();
     }
 
     public async Task<List<Expense>> GetByMonthAsync(int year, int month)
