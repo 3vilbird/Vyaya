@@ -11,7 +11,7 @@ public partial class HomeViewModel : BaseViewModel
     private readonly IExpenseService _expenseService;
     private readonly IExpenseReportService _reportService;
     private readonly IAppUpdateService _appUpdateService;
-    private readonly ISmsReaderService _smsReaderService;
+    private readonly SmsPendingBadgeWatcher _smsBadgeWatcher;
     private bool _hasCheckedForUpdates;
     private bool _updateBannerDismissed;
 
@@ -66,11 +66,10 @@ public partial class HomeViewModel : BaseViewModel
         _expenseService = expenseService;
         _reportService = reportService;
         _appUpdateService = appUpdateService;
-        _smsReaderService = smsReaderService;
         Title = "Vyaya";
 
         _appUpdateService.StatusChanged += OnAppUpdateStatusChanged;
-        _smsReaderService.DraftsChanged += OnSmsDraftsChanged;
+        _smsBadgeWatcher = new SmsPendingBadgeWatcher(smsReaderService, UpdatePendingSmsState);
         ApplyUpdateStatus(_appUpdateService.CurrentStatus);
     }
 
@@ -108,7 +107,7 @@ public partial class HomeViewModel : BaseViewModel
                 RecentExpenses.Add(exp);
             }
 
-            await RefreshPendingSmsCountAsync();
+            await _smsBadgeWatcher.RefreshAsync();
 
             if (!_hasCheckedForUpdates)
             {
@@ -145,25 +144,12 @@ public partial class HomeViewModel : BaseViewModel
         await Shell.Current.GoToAsync("smsReview");
     }
 
-    private async Task RefreshPendingSmsCountAsync()
+    private void UpdatePendingSmsState(int count)
     {
-        try
-        {
-            var count = await _smsReaderService.GetPendingCountAsync();
-            RunOnMainThread(() =>
-            {
-                PendingSmsCount = count;
-                SmsActionSubtitle = count > 0
-                    ? $"{count} bank deduction(s) waiting for your review"
-                    : "Scan & review bank deduction SMS";
-            });
-        }
-        catch { }
-    }
-
-    private void OnSmsDraftsChanged(object? sender, EventArgs e)
-    {
-        _ = RefreshPendingSmsCountAsync();
+        PendingSmsCount = count;
+        SmsActionSubtitle = count > 0
+            ? $"{count} bank deduction(s) waiting for your review"
+            : "Scan & review bank deduction SMS";
     }
 
     [RelayCommand]

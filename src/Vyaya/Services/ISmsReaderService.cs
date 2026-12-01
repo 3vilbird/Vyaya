@@ -17,11 +17,15 @@ public interface ISmsReaderService
 
     bool IsAutoCaptureEnabled { get; set; }
 
+    bool IsBackgroundSetupRecommended { get; }
+
     Task<bool> HasPermissionAsync();
 
     Task<bool> RequestPermissionAsync();
 
     Task<SmsScanSummary> ScanInboxAsync(int daysBack = 30);
+
+    Task SyncAutoCaptureAsync();
 
     Task<List<SmsTransactionDraft>> GetPendingDraftsAsync();
 
@@ -30,6 +34,10 @@ public interface ISmsReaderService
     Task<Expense> ApproveDraftAsync(SmsTransactionDraft draft);
 
     Task DismissDraftAsync(SmsTransactionDraft draft);
+
+    Task OpenAutostartSettingsAsync();
+
+    Task OpenNotificationBadgeSettingsAsync();
 
     void NotifyDraftsUpdated();
 }

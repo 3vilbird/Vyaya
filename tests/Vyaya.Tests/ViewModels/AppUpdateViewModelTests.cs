@@ -73,15 +73,19 @@ public class MockSmsReaderService : ISmsReaderService
     public event EventHandler? DraftsChanged;
     public bool IsSupported => true;
     public bool IsAutoCaptureEnabled { get; set; }
+    public bool IsBackgroundSetupRecommended => false;
     public int PendingCount { get; set; }
 
     public Task<bool> HasPermissionAsync() => Task.FromResult(false);
     public Task<bool> RequestPermissionAsync() => Task.FromResult(false);
     public Task<SmsScanSummary> ScanInboxAsync(int daysBack = 30) => Task.FromResult(new SmsScanSummary());
+    public Task SyncAutoCaptureAsync() => Task.CompletedTask;
     public Task<List<SmsTransactionDraft>> GetPendingDraftsAsync() => Task.FromResult(new List<SmsTransactionDraft>());
     public Task<int> GetPendingCountAsync() => Task.FromResult(PendingCount);
     public Task<Expense> ApproveDraftAsync(SmsTransactionDraft draft) => Task.FromResult(new Expense());
     public Task DismissDraftAsync(SmsTransactionDraft draft) => Task.CompletedTask;
+    public Task OpenAutostartSettingsAsync() => Task.CompletedTask;
+    public Task OpenNotificationBadgeSettingsAsync() => Task.CompletedTask;
     public void NotifyDraftsUpdated() => DraftsChanged?.Invoke(this, EventArgs.Empty);
 }
 
@@ -193,5 +197,40 @@ public class AppUpdateViewModelTests
             TotalBytesToDownload = 0
         };
         Assert.Equal(0, zeroTotal.ProgressPercentage);
+    }
+
+    [Fact]
+    public async Task MainTabViewModels_KeepPendingSmsBadgeCountSynced()
+    {
+        var expenseRepo = new MockExpenseRepository();
+        var catRepo = new MockCategoryRepository();
+        var expenseService = new ExpenseService(expenseRepo);
+        var categoryService = new CategoryService(catRepo);
+        var reportService = new ExpenseReportService(expenseRepo, catRepo);
+        var smsService = new MockSmsReaderService { PendingCount = 2 };
+
+        var homeVm = new HomeViewModel(expenseService, reportService, new MockAppUpdateService(), smsService);
+        var expensesVm = new ExpensesViewModel(expenseService, categoryService, smsService);
+        var analyticsVm = new MonthlySummaryViewModel(reportService, expenseService, new MockExportService(), smsService);
+        var settingsVm = new SettingsViewModel(expenseService, expenseRepo, new MockExportService(), new MockAppUpdateService(), smsService);
+
+        await homeVm.LoadDataAsync();
+        await expensesVm.LoadExpensesAsync();
+        await analyticsVm.LoadSummaryAsync();
+        await settingsVm.LoadInfoAsync();
+
+        Assert.Equal(2, homeVm.PendingSmsCount);
+        Assert.Equal(2, expensesVm.PendingSmsCount);
+        Assert.Equal(2, analyticsVm.PendingSmsCount);
+        Assert.Equal(2, settingsVm.PendingSmsReviewCount);
+
+        smsService.PendingCount = 5;
+        smsService.NotifyDraftsUpdated();
+        await Task.Delay(50);
+
+        Assert.Equal(5, homeVm.PendingSmsCount);
+        Assert.Equal(5, expensesVm.PendingSmsCount);
+        Assert.Equal(5, analyticsVm.PendingSmsCount);
+        Assert.Equal(5, settingsVm.PendingSmsReviewCount);
     }
 }

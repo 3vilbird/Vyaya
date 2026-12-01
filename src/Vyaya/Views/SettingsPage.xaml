@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:Vyaya.ViewModels"
              xmlns:conv="clr-namespace:Vyaya.Converters"
+             xmlns:controls="clr-namespace:Vyaya.Controls"
              x:Class="Vyaya.Views.SettingsPage"
              x:DataType="vm:SettingsViewModel"
              Title="Settings &amp; Export"
@@ -14,8 +15,9 @@
         </ResourceDictionary>
     </ContentPage.Resources>
 
-    <ScrollView>
-        <VerticalStackLayout Padding="18,12,18,30" Spacing="16">
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="18,12,18,88" Spacing="16">
 
             <!-- Privacy Guarantee Card -->
             <Border Stroke="{StaticResource CardBorder}"
@@ -220,6 +222,10 @@
                 </VerticalStackLayout>
             </Border>
 
-        </VerticalStackLayout>
-    </ScrollView>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <controls:PendingSmsFloatingBadge PendingCount="{Binding PendingSmsReviewCount}"
+                                          TapCommand="{Binding OpenSmsReviewCommand}"/>
+    </Grid>
 </ContentPage>

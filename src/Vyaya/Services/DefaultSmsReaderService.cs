@@ -14,6 +14,8 @@ public class DefaultSmsReaderService : ISmsReaderService
 
     public bool IsAutoCaptureEnabled { get; set; }
 
+    public bool IsBackgroundSetupRecommended => false;
+
     public DefaultSmsReaderService(SmsReviewCoordinator coordinator)
     {
         _coordinator = coordinator;
@@ -25,6 +27,8 @@ public class DefaultSmsReaderService : ISmsReaderService
 
     public Task<SmsScanSummary> ScanInboxAsync(int daysBack = 30) =>
         Task.FromResult(new SmsScanSummary { PermissionGranted = false });
+
+    public Task SyncAutoCaptureAsync() => Task.CompletedTask;
 
     public Task<List<SmsTransactionDraft>> GetPendingDraftsAsync() =>
         _coordinator.GetPendingDraftsAsync();
@@ -44,6 +48,10 @@ public class DefaultSmsReaderService : ISmsReaderService
         await _coordinator.DismissDraftAsync(draft);
         NotifyDraftsUpdated();
     }
+
+    public Task OpenAutostartSettingsAsync() => Task.CompletedTask;
+
+    public Task OpenNotificationBadgeSettingsAsync() => Task.CompletedTask;
 
     public void NotifyDraftsUpdated()
     {

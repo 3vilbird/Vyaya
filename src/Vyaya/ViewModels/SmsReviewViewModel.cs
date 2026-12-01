@@ -53,8 +53,13 @@ public partial class SmsReviewViewModel : BaseViewModel
     [ObservableProperty]
     private Category? _editSelectedCategory;
 
+    private const string XiaomiHintDismissedPrefKey = "SmsXiaomiSetupDismissed";
+
     [ObservableProperty]
     private string _categorySearchQuery = string.Empty;
+
+    [ObservableProperty]
+    private bool _showBackgroundSetupHelper;
 
     public ObservableCollection<SmsTransactionDraft> PendingDrafts { get; } = new();
     public ObservableCollection<Category> FilteredCategories { get; } = new();
@@ -68,6 +73,7 @@ public partial class SmsReviewViewModel : BaseViewModel
 
         _isAutoCaptureEnabled = _smsReaderService.IsAutoCaptureEnabled;
         _smsReaderService.DraftsChanged += OnDraftsChanged;
+        UpdateBackgroundHelperVisibility();
     }
 
     async partial void OnIsAutoCaptureEnabledChanged(bool value)
@@ -80,11 +86,13 @@ public partial class SmsReviewViewModel : BaseViewModel
                 _isAutoCaptureEnabled = false;
                 OnPropertyChanged(nameof(IsAutoCaptureEnabled));
                 _smsReaderService.IsAutoCaptureEnabled = false;
+                UpdateBackgroundHelperVisibility();
                 return;
             }
         }
 
         _smsReaderService.IsAutoCaptureEnabled = value;
+        UpdateBackgroundHelperVisibility();
     }
 
     partial void OnCategorySearchQueryChanged(string value)
@@ -346,6 +354,42 @@ public partial class SmsReviewViewModel : BaseViewModel
         {
             FilteredCategories.Add(cat);
         }
+    }
+
+    [RelayCommand]
+    public async Task OpenAutostartSettingsAsync()
+    {
+        await _smsReaderService.OpenAutostartSettingsAsync();
+    }
+
+    [RelayCommand]
+    public async Task OpenBadgeSettingsAsync()
+    {
+        await _smsReaderService.OpenNotificationBadgeSettingsAsync();
+    }
+
+    [RelayCommand]
+    public void DismissBackgroundSetupHelper()
+    {
+        try
+        {
+            Preferences.Default.Set(XiaomiHintDismissedPrefKey, true);
+        }
+        catch { }
+
+        ShowBackgroundSetupHelper = false;
+    }
+
+    private void UpdateBackgroundHelperVisibility()
+    {
+        bool dismissed = false;
+        try
+        {
+            dismissed = Preferences.Default.Get(XiaomiHintDismissedPrefKey, false);
+        }
+        catch { }
+
+        ShowBackgroundSetupHelper = _smsReaderService.IsBackgroundSetupRecommended && IsAutoCaptureEnabled && !dismissed;
     }
 
     private void ShowStatus(string message)

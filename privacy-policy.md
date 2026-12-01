@@ -29,7 +29,7 @@ Vyaya does not choose, monitor, or control that destination.
 Permissions.
 Vyaya is designed to use minimal Android permissions. It does not request access to your camera, microphone, contacts, location, call logs, or financial accounts.
 
-If you explicitly opt in to the optional Bank SMS Reader feature, Vyaya requests Android SMS read/receive permissions (`READ_SMS` and `RECEIVE_SMS`) strictly to detect money-deduction alerts locally on your device and place them into your manual review queue. SMS contents are processed 100% offline on your device and are never uploaded, transmitted, or shared.
+If you explicitly opt in to the optional Bank SMS Reader feature, Vyaya requests Android SMS read/receive permissions (`READ_SMS` and `RECEIVE_SMS`) strictly to detect money-deduction alerts locally on your device and place them into your manual review queue, and optional notification permission (`POST_NOTIFICATIONS` on Android 13+) solely to display a local unread badge count for pending SMS expenses on your device. SMS contents and pending alerts are processed 100% offline on your device and are never uploaded, transmitted, or shared.
 
 If a future version requests an additional Android permission, it will only be used for a clearly described App feature, and this Policy will be updated accordingly.
 

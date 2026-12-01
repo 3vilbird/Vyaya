@@ -84,15 +84,18 @@ public class SmsBroadcastReceiver : BroadcastReceiver
                 if (parsedDrafts.Count > 0)
                 {
                     int added = await coordinator.SaveParsedDraftsAsync(parsedDrafts);
+                    global::Android.Util.Log.Info("VyayaSms", $"SmsBroadcastReceiver parsed {parsedDrafts.Count} draft(s), added {added}.");
                     if (added > 0)
                     {
+                        int totalPending = await coordinator.GetPendingCountAsync();
+                        SmsBadgeNotificationManager.SyncBadge(context, totalPending, parsedDrafts[0]);
                         services?.GetService<ISmsReaderService>()?.NotifyDraftsUpdated();
                     }
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // Never crash background BroadcastReceiver on malformed SMS
+                global::Android.Util.Log.Warn("VyayaSms", $"SmsBroadcastReceiver error: {ex.Message}");
             }
             finally
             {

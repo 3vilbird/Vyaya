@@ -86,6 +86,59 @@
                     </VerticalStackLayout>
                 </Border>
 
+                <!-- Xiaomi / HyperOS Background & App Icon Badge Helper -->
+                <Border IsVisible="{Binding ShowBackgroundSetupHelper}"
+                        Stroke="{StaticResource IosOrange}"
+                        StrokeShape="RoundRectangle 16"
+                        BackgroundColor="#18FF9F0A"
+                        Padding="14,12">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                            <Label Text="Background SMS &amp; Home Screen Dot"
+                                   FontSize="13"
+                                   FontFamily="OpenSansSemibold"
+                                   TextColor="{StaticResource IosOrange}"
+                                   VerticalOptions="Center"/>
+                            <Label Grid.Column="1"
+                                   Text="Hide"
+                                   FontSize="11"
+                                   TextColor="{StaticResource TextSecondary}"
+                                   Padding="6,2"
+                                   VerticalOptions="Center">
+                                <Label.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding DismissBackgroundSetupHelperCommand}"/>
+                                </Label.GestureRecognizers>
+                            </Label>
+                        </Grid>
+
+                        <Label Text="Xiaomi/HyperOS restricts apps from waking up in the background or showing home-screen icon numbers by default. Allow Autostart &amp; App icon badges once:"
+                               FontSize="11"
+                               TextColor="{StaticResource TextSecondary}"
+                               LineBreakMode="WordWrap"/>
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button Grid.Column="0"
+                                    Text="Allow Autostart"
+                                    FontSize="12"
+                                    FontFamily="OpenSansSemibold"
+                                    BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                    TextColor="{StaticResource TextPrimary}"
+                                    HeightRequest="36"
+                                    CornerRadius="10"
+                                    Command="{Binding OpenAutostartSettingsCommand}"/>
+                            <Button Grid.Column="1"
+                                    Text="Icon Badge Settings"
+                                    FontSize="12"
+                                    FontFamily="OpenSansSemibold"
+                                    BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                    TextColor="{StaticResource TextPrimary}"
+                                    HeightRequest="36"
+                                    CornerRadius="10"
+                                    Command="{Binding OpenBadgeSettingsCommand}"/>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
                 <!-- Error Banner -->
                 <Border Stroke="#50FF453A"
                         StrokeShape="RoundRectangle 14"
