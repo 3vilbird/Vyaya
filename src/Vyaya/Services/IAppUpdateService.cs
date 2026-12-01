@@ -8,6 +8,8 @@ public interface IAppUpdateService
 
     AppUpdateInfoResult CurrentStatus { get; }
 
+    bool IsDebugSimulationSupported { get; }
+
     Task<AppUpdateInfoResult> CheckForUpdateAsync(bool userInitiated = false);
 
     Task<bool> StartInAppUpdateAsync(bool immediate = false);
@@ -15,4 +17,6 @@ public interface IAppUpdateService
     Task CompleteUpdateAsync();
 
     Task OpenStorePageAsync();
+
+    Task SimulateUpdateAvailableAsync();
 }

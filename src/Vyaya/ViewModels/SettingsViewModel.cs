@@ -41,6 +41,8 @@ public partial class SettingsViewModel : BaseViewModel
     [ObservableProperty]
     private bool _showOpenPlayStoreFallback;
 
+    public bool IsDebugSimulationSupported => _appUpdateService.IsDebugSimulationSupported;
+
     public SettingsViewModel(
         IExpenseService expenseService,
         IExpenseRepository expenseRepository,
@@ -198,6 +200,13 @@ public partial class SettingsViewModel : BaseViewModel
     public async Task OpenPlayStoreAsync()
     {
         await _appUpdateService.OpenStorePageAsync();
+    }
+
+    [RelayCommand]
+    public async Task SimulateUpdateAsync()
+    {
+        await _appUpdateService.SimulateUpdateAvailableAsync();
+        UpdateStatusText = "Simulated update ready! Tap 'Update Now' below or check the Home tab banner.";
     }
 
     private void OnAppUpdateStatusChanged(object? sender, AppUpdateInfoResult result)

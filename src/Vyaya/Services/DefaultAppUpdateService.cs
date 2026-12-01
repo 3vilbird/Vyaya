@@ -12,6 +12,8 @@ public class DefaultAppUpdateService : IAppUpdateService
         Message = "In-app updates are supported on Google Play Android builds."
     };
 
+    public bool IsDebugSimulationSupported => false;
+
     public Task<AppUpdateInfoResult> CheckForUpdateAsync(bool userInitiated = false)
     {
         StatusChanged?.Invoke(this, CurrentStatus);
@@ -21,6 +23,8 @@ public class DefaultAppUpdateService : IAppUpdateService
     public Task<bool> StartInAppUpdateAsync(bool immediate = false) => Task.FromResult(false);
 
     public Task CompleteUpdateAsync() => Task.CompletedTask;
+
+    public Task SimulateUpdateAvailableAsync() => Task.CompletedTask;
 
     public async Task OpenStorePageAsync()
     {

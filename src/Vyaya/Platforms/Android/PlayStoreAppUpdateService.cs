@@ -7,6 +7,9 @@ using Vyaya.Services;
 using Xamarin.Google.Android.Play.Core.AppUpdate;
 using Xamarin.Google.Android.Play.Core.AppUpdate.Install;
 using Xamarin.Google.Android.Play.Core.AppUpdate.Install.Model;
+#if DEBUG
+using Xamarin.Google.Android.Play.Core.AppUpdate.Testing;
+#endif
 using Task = System.Threading.Tasks.Task;
 
 namespace Vyaya.Platforms.Android;
@@ -19,6 +22,10 @@ public class PlayStoreAppUpdateService : IAppUpdateService
     private readonly InstallStateListener _installStateListener;
     private AppUpdateInfo? _latestAppUpdateInfo;
     private bool _listenerRegistered;
+#if DEBUG
+    private FakeAppUpdateManager? _fakeUpdateManager;
+    private bool _useFakeManager;
+#endif
 
     public event EventHandler<AppUpdateInfoResult>? StatusChanged;
 
@@ -27,6 +34,24 @@ public class PlayStoreAppUpdateService : IAppUpdateService
         State = AppUpdateAvailabilityState.Unknown,
         Message = "Tap to check for updates"
     };
+
+#if DEBUG
+    public bool IsDebugSimulationSupported => true;
+#else
+    public bool IsDebugSimulationSupported => false;
+#endif
+
+    private IAppUpdateManager ActiveManager
+    {
+        get
+        {
+#if DEBUG
+            if (_useFakeManager && _fakeUpdateManager != null)
+                return _fakeUpdateManager;
+#endif
+            return _appUpdateManager;
+        }
+    }
 
     public PlayStoreAppUpdateService()
     {
@@ -38,7 +63,7 @@ public class PlayStoreAppUpdateService : IAppUpdateService
     {
         try
         {
-            var info = await AwaitGmsTaskAsync<AppUpdateInfo>(_appUpdateManager.GetAppUpdateInfo());
+            var info = await AwaitGmsTaskAsync<AppUpdateInfo>(ActiveManager.GetAppUpdateInfo());
             _latestAppUpdateInfo = info;
 
             var installStatus = info.InstallStatus();
@@ -154,10 +179,25 @@ public class PlayStoreAppUpdateService : IAppUpdateService
             }
 
             var options = AppUpdateOptions.NewBuilder(updateType).Build();
+#if DEBUG
+            if (_useFakeManager && _fakeUpdateManager != null)
+            {
+                var startedFake = MainThread.IsMainThread
+                    ? _fakeUpdateManager.StartUpdateFlowForResult(info, activity, options, InAppUpdateRequestCode)
+                    : await MainThread.InvokeOnMainThreadAsync(() =>
+                        _fakeUpdateManager.StartUpdateFlowForResult(info, activity, options, InAppUpdateRequestCode));
+
+                if (startedFake)
+                {
+                    await RunFakeUpdateDialogAndDownloadAsync(info.AvailableVersionCode());
+                }
+                return startedFake;
+            }
+#endif
             return MainThread.IsMainThread
-                ? _appUpdateManager.StartUpdateFlowForResult(info, activity, options, InAppUpdateRequestCode)
+                ? ActiveManager.StartUpdateFlowForResult(info, activity, options, InAppUpdateRequestCode)
                 : await MainThread.InvokeOnMainThreadAsync(() =>
-                    _appUpdateManager.StartUpdateFlowForResult(info, activity, options, InAppUpdateRequestCode));
+                    ActiveManager.StartUpdateFlowForResult(info, activity, options, InAppUpdateRequestCode));
         }
         catch (Exception)
         {
@@ -170,13 +210,87 @@ public class PlayStoreAppUpdateService : IAppUpdateService
         try
         {
             UnregisterListener();
-            await AwaitGmsTaskAsync<Java.Lang.Object>(_appUpdateManager.CompleteUpdate());
+#if DEBUG
+            if (_useFakeManager && _fakeUpdateManager != null)
+            {
+                await AwaitGmsTaskAsync<Java.Lang.Object>(_fakeUpdateManager.CompleteUpdate());
+                _fakeUpdateManager.InstallCompletes();
+                _useFakeManager = false;
+                _latestAppUpdateInfo = null;
+                UpdateStatus(new AppUpdateInfoResult
+                {
+                    State = AppUpdateAvailabilityState.UpToDate,
+                    Message = "Simulated update installed! You are on the latest version."
+                });
+                if (Shell.Current != null)
+                {
+                    await Shell.Current.DisplayAlertAsync(
+                        "Simulated Update Installed",
+                        "FakeAppUpdateManager completed the install. On a Google Play build, the app restarts into the new version.",
+                        "OK");
+                }
+                return;
+            }
+#endif
+            await AwaitGmsTaskAsync<Java.Lang.Object>(ActiveManager.CompleteUpdate());
         }
         catch (Exception)
         {
             // Ignore if user cancelled or Play Store already restarted the app
         }
     }
+
+    public Task SimulateUpdateAvailableAsync()
+    {
+#if DEBUG
+        UnregisterListener();
+        _fakeUpdateManager = new FakeAppUpdateManager(Platform.AppContext);
+        int currentBuild = int.TryParse(AppInfo.Current.BuildString, out var parsed) ? parsed : 1;
+        _fakeUpdateManager.SetUpdateAvailable(currentBuild + 1, AppUpdateType.Flexible);
+        _useFakeManager = true;
+        return CheckForUpdateAsync(userInitiated: true);
+#else
+        return Task.CompletedTask;
+#endif
+    }
+
+#if DEBUG
+    private async Task RunFakeUpdateDialogAndDownloadAsync(int targetVersionCode)
+    {
+        if (_fakeUpdateManager == null)
+            return;
+
+        bool accepted = Shell.Current == null || await Shell.Current.DisplayAlertAsync(
+            "Simulated Google Play Update",
+            $"A new update for Vyaya (Build {targetVersionCode}) is ready.\n\n(Simulated locally with Google FakeAppUpdateManager)",
+            "Update",
+            "Not Now");
+
+        if (!accepted)
+        {
+            _fakeUpdateManager.UserRejectsUpdate();
+            UpdateStatus(new AppUpdateInfoResult
+            {
+                State = AppUpdateAvailabilityState.UpdateAvailable,
+                AvailableVersionCode = targetVersionCode,
+                Message = "Update cancelled. A newer version is still available."
+            });
+            return;
+        }
+
+        _fakeUpdateManager.UserAcceptsUpdate();
+        _fakeUpdateManager.SetTotalBytesToDownload(12_000_000);
+        _fakeUpdateManager.DownloadStarts();
+
+        await Task.Delay(500);
+        _fakeUpdateManager.SetBytesDownloaded(3_500_000);
+        await Task.Delay(550);
+        _fakeUpdateManager.SetBytesDownloaded(8_200_000);
+        await Task.Delay(550);
+        _fakeUpdateManager.SetBytesDownloaded(12_000_000);
+        _fakeUpdateManager.DownloadCompletes();
+    }
+#endif
 
     public async Task OpenStorePageAsync()
     {
@@ -279,7 +393,7 @@ public class PlayStoreAppUpdateService : IAppUpdateService
     {
         if (_listenerRegistered)
             return;
-        _appUpdateManager.RegisterListener(_installStateListener);
+        ActiveManager.RegisterListener(_installStateListener);
         _listenerRegistered = true;
     }
 
@@ -289,7 +403,7 @@ public class PlayStoreAppUpdateService : IAppUpdateService
             return;
         try
         {
-            _appUpdateManager.UnregisterListener(_installStateListener);
+            ActiveManager.UnregisterListener(_installStateListener);
         }
         catch { }
         _listenerRegistered = false;

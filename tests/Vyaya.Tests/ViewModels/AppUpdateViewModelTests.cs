@@ -26,6 +26,7 @@ public class MockAppUpdateService : IAppUpdateService
     public bool CompleteUpdateCalled { get; private set; }
     public bool OpenStorePageCalled { get; private set; }
     public bool StartInAppUpdateReturnValue { get; set; } = true;
+    public bool IsDebugSimulationSupported => false;
 
     public void EmitStatus(AppUpdateInfoResult status)
     {
@@ -56,6 +57,8 @@ public class MockAppUpdateService : IAppUpdateService
         OpenStorePageCalled = true;
         return Task.CompletedTask;
     }
+
+    public Task SimulateUpdateAvailableAsync() => Task.CompletedTask;
 }
 
 public class MockExportService : IExportService

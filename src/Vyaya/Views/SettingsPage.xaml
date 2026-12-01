@@ -198,6 +198,16 @@
                                 HeightRequest="36"
                                 IsVisible="{Binding ShowOpenPlayStoreFallback}"
                                 Command="{Binding OpenPlayStoreCommand}"/>
+
+                        <Button Text="🧪 Simulate Play Update (Debug)"
+                                BackgroundColor="#20FF9F0A"
+                                TextColor="{StaticResource IosOrange}"
+                                FontSize="12"
+                                FontFamily="OpenSansSemibold"
+                                HeightRequest="40"
+                                CornerRadius="10"
+                                IsVisible="{Binding IsDebugSimulationSupported}"
+                                Command="{Binding SimulateUpdateCommand}"/>
                     </VerticalStackLayout>
                 </VerticalStackLayout>
             </Border>
