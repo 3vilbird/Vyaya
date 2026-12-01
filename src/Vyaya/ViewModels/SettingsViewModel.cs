@@ -12,6 +12,7 @@ public partial class SettingsViewModel : BaseViewModel
     private readonly IExpenseService _expenseService;
     private readonly IExpenseRepository _expenseRepository;
     private readonly IExportService _exportService;
+    private readonly IAppUpdateService _appUpdateService;
 
     [ObservableProperty]
     private int _totalExpensesCount;
@@ -28,17 +29,33 @@ public partial class SettingsViewModel : BaseViewModel
     [ObservableProperty]
     private string _appVersion = string.Empty;
 
+    [ObservableProperty]
+    private string _updateStatusText = "Tap below to check Google Play";
+
+    [ObservableProperty]
+    private string _updateButtonText = "Check for Updates 🔄";
+
+    [ObservableProperty]
+    private bool _isCheckingForUpdate;
+
+    [ObservableProperty]
+    private bool _showOpenPlayStoreFallback;
+
     public SettingsViewModel(
         IExpenseService expenseService,
         IExpenseRepository expenseRepository,
-        IExportService exportService)
+        IExportService exportService,
+        IAppUpdateService appUpdateService)
     {
         _expenseService = expenseService;
         _expenseRepository = expenseRepository;
         _exportService = exportService;
+        _appUpdateService = appUpdateService;
         Title = "Settings & Export";
 
+        _appUpdateService.StatusChanged += OnAppUpdateStatusChanged;
         LoadAppVersionInfo();
+        ApplyUpdateStatus(_appUpdateService.CurrentStatus);
     }
 
     private void LoadAppVersionInfo()
@@ -132,5 +149,83 @@ public partial class SettingsViewModel : BaseViewModel
             await LoadInfoAsync();
             await Shell.Current.DisplayAlertAsync("Database Cleared", "All local expenses have been removed.", "OK");
         }
+    }
+
+    [RelayCommand]
+    public async Task CheckOrApplyUpdateAsync()
+    {
+        if (IsCheckingForUpdate)
+            return;
+
+        var currentState = _appUpdateService.CurrentStatus.State;
+
+        if (currentState == AppUpdateAvailabilityState.UpdateDownloaded)
+        {
+            await _appUpdateService.CompleteUpdateAsync();
+            return;
+        }
+
+        if (currentState == AppUpdateAvailabilityState.UpdateAvailable)
+        {
+            var started = await _appUpdateService.StartInAppUpdateAsync(immediate: false);
+            if (!started)
+            {
+                ShowOpenPlayStoreFallback = true;
+                UpdateStatusText = "Could not launch in-app updater. You can open Google Play directly.";
+            }
+            return;
+        }
+
+        IsCheckingForUpdate = true;
+        UpdateStatusText = "Checking Google Play for updates...";
+        try
+        {
+            var result = await _appUpdateService.CheckForUpdateAsync(userInitiated: true);
+            ApplyUpdateStatus(result);
+
+            if (result.State == AppUpdateAvailabilityState.UpdateAvailable)
+            {
+                await _appUpdateService.StartInAppUpdateAsync(immediate: false);
+            }
+        }
+        finally
+        {
+            IsCheckingForUpdate = false;
+        }
+    }
+
+    [RelayCommand]
+    public async Task OpenPlayStoreAsync()
+    {
+        await _appUpdateService.OpenStorePageAsync();
+    }
+
+    private void OnAppUpdateStatusChanged(object? sender, AppUpdateInfoResult result)
+    {
+        try
+        {
+            if (MainThread.IsMainThread)
+                ApplyUpdateStatus(result);
+            else
+                MainThread.BeginInvokeOnMainThread(() => ApplyUpdateStatus(result));
+        }
+        catch
+        {
+            ApplyUpdateStatus(result);
+        }
+    }
+
+    private void ApplyUpdateStatus(AppUpdateInfoResult status)
+    {
+        UpdateStatusText = string.IsNullOrWhiteSpace(status.Message) ? "Tap below to check Google Play" : status.Message;
+        ShowOpenPlayStoreFallback = status.State == AppUpdateAvailabilityState.NotSupported;
+
+        UpdateButtonText = status.State switch
+        {
+            AppUpdateAvailabilityState.UpdateAvailable => "Update Now ⬇️",
+            AppUpdateAvailabilityState.UpdateDownloading => $"Downloading ({status.ProgressPercentage}%)...",
+            AppUpdateAvailabilityState.UpdateDownloaded => "Restart & Install ✅",
+            _ => "Check for Updates 🔄"
+        };
     }
 }

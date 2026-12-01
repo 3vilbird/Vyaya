@@ -35,6 +35,12 @@ public static class MauiProgram
         builder.Services.AddSingleton<IExportService, ExportService>();
         builder.Services.AddSingleton<ICsvImportService, CsvImportService>();
 
+#if ANDROID
+        builder.Services.AddSingleton<IAppUpdateService, Platforms.Android.PlayStoreAppUpdateService>();
+#else
+        builder.Services.AddSingleton<IAppUpdateService, DefaultAppUpdateService>();
+#endif
+
         // ViewModels
         builder.Services.AddTransient<HomeViewModel>();
         builder.Services.AddTransient<AddExpenseViewModel>();

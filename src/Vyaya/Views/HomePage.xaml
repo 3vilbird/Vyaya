@@ -35,6 +35,53 @@
                     </Border>
                 </Grid>
 
+                <!-- In-App Update Available / Ready Banner -->
+                <Border IsVisible="{Binding HasUpdateBanner}"
+                        Stroke="{StaticResource IosGreen}"
+                        StrokeShape="RoundRectangle 18"
+                        BackgroundColor="{StaticResource CardBackgroundElevated}"
+                        Padding="14,12">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" VerticalOptions="Center">
+                        <Border WidthRequest="38" HeightRequest="38"
+                                StrokeShape="RoundRectangle 10"
+                                Stroke="Transparent"
+                                BackgroundColor="#2530D158"
+                                VerticalOptions="Center">
+                            <Label Text="⬆️" FontSize="18" HorizontalOptions="Center" VerticalOptions="Center"/>
+                        </Border>
+
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label Text="{Binding UpdateBannerTitle}" FontSize="14" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextPrimary}"/>
+                            <Label Text="{Binding UpdateBannerSubtitle}" FontSize="11" TextColor="{StaticResource TextSecondary}" LineBreakMode="TailTruncation"/>
+                        </VerticalStackLayout>
+
+                        <Button Grid.Column="2"
+                                Text="{Binding UpdateActionButtonText}"
+                                BackgroundColor="{StaticResource IosGreen}"
+                                TextColor="{StaticResource White}"
+                                FontSize="12"
+                                FontFamily="OpenSansSemibold"
+                                Padding="12,0"
+                                HeightRequest="34"
+                                CornerRadius="10"
+                                VerticalOptions="Center"
+                                IsEnabled="{Binding IsUpdateDownloading, Converter={StaticResource InvertedBoolConverter}}"
+                                Command="{Binding TriggerAppUpdateCommand}"/>
+
+                        <Label Grid.Column="3"
+                               Text="✕"
+                               FontSize="14"
+                               TextColor="{StaticResource TextTertiary}"
+                               Padding="4"
+                               VerticalOptions="Center"
+                               IsVisible="{Binding IsUpdateDownloaded, Converter={StaticResource InvertedBoolConverter}}">
+                            <Label.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding DismissUpdateBannerCommand}"/>
+                            </Label.GestureRecognizers>
+                        </Label>
+                    </Grid>
+                </Border>
+
                 <!-- Hero Spending Card -->
                 <Border Stroke="{StaticResource CardBorder}"
                         StrokeShape="RoundRectangle 22"
