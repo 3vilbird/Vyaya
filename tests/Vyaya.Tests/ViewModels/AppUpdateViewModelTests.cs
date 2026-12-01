@@ -68,6 +68,23 @@ public class MockExportService : IExportService
     public Task<bool> ShareExportedFileAsync(string filePath, string title = "Export Expenses") => Task.FromResult(true);
 }
 
+public class MockSmsReaderService : ISmsReaderService
+{
+    public event EventHandler? DraftsChanged;
+    public bool IsSupported => true;
+    public bool IsAutoCaptureEnabled { get; set; }
+    public int PendingCount { get; set; }
+
+    public Task<bool> HasPermissionAsync() => Task.FromResult(false);
+    public Task<bool> RequestPermissionAsync() => Task.FromResult(false);
+    public Task<SmsScanSummary> ScanInboxAsync(int daysBack = 30) => Task.FromResult(new SmsScanSummary());
+    public Task<List<SmsTransactionDraft>> GetPendingDraftsAsync() => Task.FromResult(new List<SmsTransactionDraft>());
+    public Task<int> GetPendingCountAsync() => Task.FromResult(PendingCount);
+    public Task<Expense> ApproveDraftAsync(SmsTransactionDraft draft) => Task.FromResult(new Expense());
+    public Task DismissDraftAsync(SmsTransactionDraft draft) => Task.CompletedTask;
+    public void NotifyDraftsUpdated() => DraftsChanged?.Invoke(this, EventArgs.Empty);
+}
+
 public class AppUpdateViewModelTests
 {
     [Fact]
@@ -78,8 +95,9 @@ public class AppUpdateViewModelTests
         var expenseService = new ExpenseService(expenseRepo);
         var reportService = new ExpenseReportService(expenseRepo, catRepo);
         var updateService = new MockAppUpdateService();
+        var smsService = new MockSmsReaderService();
 
-        var vm = new HomeViewModel(expenseService, reportService, updateService);
+        var vm = new HomeViewModel(expenseService, reportService, updateService, smsService);
         Assert.False(vm.HasUpdateBanner);
 
         updateService.EmitStatus(new AppUpdateInfoResult
@@ -102,10 +120,8 @@ public class AppUpdateViewModelTests
     {
         var expenseRepo = new MockExpenseRepository();
         var catRepo = new MockCategoryRepository();
-        var vm = new HomeViewModel(new ExpenseService(expenseRepo), new ExpenseReportService(expenseRepo, catRepo), new MockAppUpdateService());
-
         var updateService = new MockAppUpdateService();
-        vm = new HomeViewModel(new ExpenseService(expenseRepo), new ExpenseReportService(expenseRepo, catRepo), updateService);
+        var vm = new HomeViewModel(new ExpenseService(expenseRepo), new ExpenseReportService(expenseRepo, catRepo), updateService, new MockSmsReaderService());
 
         updateService.EmitStatus(new AppUpdateInfoResult
         {
@@ -136,7 +152,7 @@ public class AppUpdateViewModelTests
     {
         var expenseRepo = new MockExpenseRepository();
         var updateService = new MockAppUpdateService();
-        var vm = new SettingsViewModel(new ExpenseService(expenseRepo), expenseRepo, new MockExportService(), updateService);
+        var vm = new SettingsViewModel(new ExpenseService(expenseRepo), expenseRepo, new MockExportService(), updateService, new MockSmsReaderService());
 
         updateService.NextCheckResult = new AppUpdateInfoResult
         {

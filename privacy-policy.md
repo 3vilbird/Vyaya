@@ -27,9 +27,11 @@ If you use Android’s share sheet to export or send a CSV/Excel file, the selec
 Vyaya does not choose, monitor, or control that destination.
 
 Permissions.
-Vyaya is designed to use minimal Android permissions. It does not request access to your camera, microphone, contacts, location, call logs, SMS messages, or financial accounts.
+Vyaya is designed to use minimal Android permissions. It does not request access to your camera, microphone, contacts, location, call logs, or financial accounts.
 
-If a future version requests an Android permission, it will only be used for a clearly described App feature, and this Policy will be updated accordingly.
+If you explicitly opt in to the optional Bank SMS Reader feature, Vyaya requests Android SMS read/receive permissions (`READ_SMS` and `RECEIVE_SMS`) strictly to detect money-deduction alerts locally on your device and place them into your manual review queue. SMS contents are processed 100% offline on your device and are never uploaded, transmitted, or shared.
+
+If a future version requests an additional Android permission, it will only be used for a clearly described App feature, and this Policy will be updated accordingly.
 
 Children’s Privacy
 Vyaya is not directed at children under 13. The App does not knowingly collect personal information from children, and it does not collect personal information from any user because all data remains local to the user’s device.

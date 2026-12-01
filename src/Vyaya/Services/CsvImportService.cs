@@ -30,24 +30,6 @@ public class CsvImportService : ICsvImportService
         { "Other", ("📦", "#8E8E93") }
     };
 
-    // Smart Keyword Rules for Auto-Categorization (specifically tuned for UPI & PhonePe statements)
-    private static readonly (string Category, string[] Keywords)[] SmartRules = new[]
-    {
-        ("Health", new[] { "pharmacy", "medical", "medi", "drug", "hospital", "clinic", "doctor", "kendra", "aushadhi", "scan", "diagnostic", "apollo", "dental", "diagnostics" }),
-        ("Utilities", new[] { "electricity", "cylinder", "bescom", "water bill", "gas maintenance", "cylinder booking", "electricity bill", "water supply" }),
-        ("Bills", new[] { "recharge", "mobile recharged", "policybazaar", "insurance", "fast_net", "broadband", "wifi", "dth", "postpaid", "airtel", "jio", "bsnl", "vi ", "vodafone" }),
-        ("Travel", new[] { "railways", "indian railways", "ola", "uber", "redbus", "riksha", "depot", "flight", "metro", "auto", "taxi", "toll", "fastag", "irctc", "makaranda riksha", "haveri depot" }),
-        ("Entertainment", new[] { "district movies", "movies", "cinema", "theatre", "netflix", "hotstar", "pvr", "inox", "bookmyshow", "games", "prime video" }),
-        ("Shopping", new[] { "amazon india", "jewellers", "leathers", "flipkart", "myntra", "meesho", "shoes", "clothes", "fashion", "garments", "someshwar jewellers", "s.k. leathers" }),
-        ("Vegetables", new[] { "vegetable", "vegetables", "veggies", "sabzi", "fruit", "fruits", "mandi", "marikamba vegetable" }),
-        ("Groceries", new[] { "groceries", "smart point", "smart sirsi", "provision", "provisions", "supermarket", "milk", "store", "stores", "traders", "totgars", "totagars", "general store", "retail", "masale", "masala", "amazon pay groceries", "pk retail", "sri manjunatha milk", "malleshi general", "mahalasa general", "veeresh stores", "suntee store", "sunti store" }),
-        ("Restaurants", new[] { "dosa", "upahar", "chats", "platos", "foods", "bakery", "cafe", "restaurant", "dining", "swiggy", "zomato", "kitchen", "divine dosa", "rakesh upahar", "pavan chats", "iyengar bakery", "platos foods" }),
-        ("Food", new[] { "chaha", "amrut chaha", "tea", "coffee", "chicken", "snacks", "canteen", "lunch", "dinner", "mess", "meal", "byraveshwara chicken", "sweets" }),
-        ("Fuel", new[] { "petrol", "diesel", "fuel", "cng", "indian oil", "bharat petroleum", "hpcl", "iocl", "gas station" }),
-        ("Rent", new[] { "rent", "landlord", "flat rent", "house rent", "room rent" }),
-        ("Subscriptions", new[] { "icloud", "spotify", "youtube", "apple.com", "google storage", "software" })
-    };
-
     public CsvImportService(IExpenseRepository expenseRepository, ICategoryRepository categoryRepository)
     {
         _expenseRepository = expenseRepository;
@@ -515,37 +497,7 @@ public class CsvImportService : ICsvImportService
 
     public string CategorizeExpense(string details, string merchant, Dictionary<string, Category> categoryMeta)
     {
-        var text = $"{details} {merchant}".ToLowerInvariant();
-
-        // 1. Check Smart UPI Rules first
-        foreach (var (cat, keywords) in SmartRules)
-        {
-            foreach (var kw in keywords)
-            {
-                if (text.Contains(kw))
-                {
-                    return cat;
-                }
-            }
-        }
-
-        // 2. Check Database Category Keywords
-        foreach (var (name, cat) in categoryMeta)
-        {
-            if (string.IsNullOrWhiteSpace(cat.Keywords))
-                continue;
-
-            var tokens = cat.Keywords.Split(new[] { ' ', ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
-            foreach (var token in tokens)
-            {
-                if (token.Length >= 3 && text.Contains(token.ToLowerInvariant()))
-                {
-                    return name;
-                }
-            }
-        }
-
-        return "Other";
+        return CategoryClassifier.Classify(details, merchant, categoryMeta);
     }
 
     private DateTime ParseDateTime(string dateStr, string timeStr)

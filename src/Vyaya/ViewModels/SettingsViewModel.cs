@@ -13,6 +13,7 @@ public partial class SettingsViewModel : BaseViewModel
     private readonly IExpenseRepository _expenseRepository;
     private readonly IExportService _exportService;
     private readonly IAppUpdateService _appUpdateService;
+    private readonly ISmsReaderService _smsReaderService;
 
     [ObservableProperty]
     private int _totalExpensesCount;
@@ -41,18 +42,23 @@ public partial class SettingsViewModel : BaseViewModel
     [ObservableProperty]
     private bool _showOpenPlayStoreFallback;
 
+    [ObservableProperty]
+    private int _pendingSmsReviewCount;
+
     public bool IsDebugSimulationSupported => _appUpdateService.IsDebugSimulationSupported;
 
     public SettingsViewModel(
         IExpenseService expenseService,
         IExpenseRepository expenseRepository,
         IExportService exportService,
-        IAppUpdateService appUpdateService)
+        IAppUpdateService appUpdateService,
+        ISmsReaderService smsReaderService)
     {
         _expenseService = expenseService;
         _expenseRepository = expenseRepository;
         _exportService = exportService;
         _appUpdateService = appUpdateService;
+        _smsReaderService = smsReaderService;
         Title = "Settings & Export";
 
         _appUpdateService.StatusChanged += OnAppUpdateStatusChanged;
@@ -93,6 +99,7 @@ public partial class SettingsViewModel : BaseViewModel
                 : $"₹{sum.ToString("N2", culture)}";
 
             DatabasePath = Path.Combine(FileSystem.AppDataDirectory, "vyaya_expenses.db3");
+            PendingSmsReviewCount = await _smsReaderService.GetPendingCountAsync();
         }
         catch (Exception ex)
         {
@@ -130,6 +137,12 @@ public partial class SettingsViewModel : BaseViewModel
     public async Task OpenCsvAnalysisAsync()
     {
         await Shell.Current.GoToAsync("csvAnalysis");
+    }
+
+    [RelayCommand]
+    public async Task OpenSmsReviewAsync()
+    {
+        await Shell.Current.GoToAsync("smsReview");
     }
 
     [RelayCommand]

@@ -120,6 +120,14 @@
                             HeightRequest="48"
                             CornerRadius="14"
                             Command="{Binding OpenCsvAnalysisCommand}"/>
+
+                    <Button Text="{Binding PendingSmsReviewCount, StringFormat='Bank SMS Review ({0} pending) 📩'}"
+                            BackgroundColor="{StaticResource CardBackgroundElevated}"
+                            TextColor="{StaticResource IosOrange}"
+                            FontSize="14"
+                            HeightRequest="48"
+                            CornerRadius="14"
+                            Command="{Binding OpenSmsReviewCommand}"/>
                 </VerticalStackLayout>
             </Border>
 

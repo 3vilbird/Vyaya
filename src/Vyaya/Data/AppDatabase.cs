@@ -38,6 +38,7 @@ public class AppDatabase
 
             await _database.CreateTableAsync<Expense>();
             await _database.CreateTableAsync<Category>();
+            await _database.CreateTableAsync<SmsTransactionDraft>();
 
             // Create helpful indices
             await _database.ExecuteAsync("CREATE INDEX IF NOT EXISTS idx_expense_date ON Expenses(ExpenseDateUtc);");
@@ -45,6 +46,8 @@ public class AppDatabase
             await _database.ExecuteAsync("CREATE INDEX IF NOT EXISTS idx_expense_status ON Expenses(Status);");
             await _database.ExecuteAsync("CREATE INDEX IF NOT EXISTS idx_expense_method ON Expenses(PaymentMethod);");
             await _database.ExecuteAsync("CREATE INDEX IF NOT EXISTS idx_category_name ON Categories(Name);");
+            await _database.ExecuteAsync("CREATE INDEX IF NOT EXISTS idx_sms_draft_status ON SmsTransactionDrafts(ReviewStatus);");
+            await _database.ExecuteAsync("CREATE INDEX IF NOT EXISTS idx_sms_draft_date ON SmsTransactionDrafts(TransactionDateUtc);");
 
             await SeedDefaultCategoriesAsync();
 

@@ -11,5 +11,6 @@ public partial class AppShell : Shell
         Routing.RegisterRoute("addExpense", typeof(AddExpensePage));
         Routing.RegisterRoute("expenseDetail", typeof(ExpenseDetailPage));
         Routing.RegisterRoute("csvAnalysis", typeof(CsvAnalysisPage));
+        Routing.RegisterRoute("smsReview", typeof(SmsReviewPage));
     }
 }
