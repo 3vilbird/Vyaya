@@ -1,0 +1,491 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:Vyaya.ViewModels"
+             xmlns:models="clr-namespace:Vyaya.Models"
+             xmlns:conv="clr-namespace:Vyaya.Converters"
+             x:Class="Vyaya.Views.SmsReviewPage"
+             x:DataType="vm:SmsReviewViewModel"
+             Title="SMS Expense Review"
+             BackgroundColor="{StaticResource PageBackground}">
+
+    <ContentPage.Resources>
+        <ResourceDictionary>
+            <conv:InvertedBoolConverter x:Key="InvertedBoolConverter"/>
+            <conv:CountToVisibilityConverter x:Key="CountToVisibilityConverter"/>
+            <conv:StringNotNullOrEmptyConverter x:Key="StringNotNullOrEmptyConverter"/>
+        </ResourceDictionary>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- Top Action Bar -->
+        <Border Grid.Row="0"
+                Stroke="Transparent"
+                BackgroundColor="{StaticResource CardBackground}"
+                Padding="16,12">
+            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                    <Label Text="Bank SMS Review"
+                           FontSize="18"
+                           FontFamily="OpenSansSemibold"
+                           TextColor="{StaticResource TextPrimary}"/>
+                    <Label Text="{Binding PendingDrafts.Count, StringFormat='{0} pending manual review'}"
+                           FontSize="12"
+                           TextColor="{StaticResource TextSecondary}"/>
+                </VerticalStackLayout>
+
+                <Button Grid.Column="1"
+                        Text="Scan SMS 📩"
+                        FontSize="12"
+                        FontFamily="OpenSansSemibold"
+                        BackgroundColor="{StaticResource IosBlue}"
+                        TextColor="{StaticResource White}"
+                        CornerRadius="14"
+                        Padding="14,6"
+                        HeightRequest="36"
+                        IsEnabled="{Binding IsScanning, Converter={StaticResource InvertedBoolConverter}}"
+                        Command="{Binding ScanSmsCommand}"/>
+            </Grid>
+        </Border>
+
+        <!-- Main Body -->
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="16,12,16,30" Spacing="14">
+
+                <!-- Local-Only Auto-Capture Controls Card -->
+                <Border Stroke="{StaticResource CardBorder}"
+                        StrokeShape="RoundRectangle 18"
+                        BackgroundColor="{StaticResource CardBackground}"
+                        Padding="16,12">
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                <Label Text="Auto-Capture Incoming Bank SMS"
+                                       FontSize="14"
+                                       FontFamily="OpenSansSemibold"
+                                       TextColor="{StaticResource TextPrimary}"/>
+                                <Label Text="Detects money deductions locally for your review"
+                                       FontSize="11"
+                                       TextColor="{StaticResource TextSecondary}"/>
+                            </VerticalStackLayout>
+
+                            <Switch Grid.Column="1"
+                                    IsToggled="{Binding IsAutoCaptureEnabled}"
+                                    OnColor="{StaticResource IosGreen}"
+                                    VerticalOptions="Center"/>
+                        </Grid>
+
+                        <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                            <Label Text="🔒" FontSize="11" VerticalOptions="Center"/>
+                            <Label Text="Nothing is added to your monthly ledger until you review &amp; confirm."
+                                   FontSize="11"
+                                   TextColor="{StaticResource TextTertiary}"
+                                   VerticalOptions="Center"/>
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Xiaomi / HyperOS Background & App Icon Badge Helper -->
+                <Border IsVisible="{Binding ShowBackgroundSetupHelper}"
+                        Stroke="{StaticResource IosOrange}"
+                        StrokeShape="RoundRectangle 16"
+                        BackgroundColor="#18FF9F0A"
+                        Padding="14,12">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                            <Label Text="Background SMS &amp; Home Screen Dot"
+                                   FontSize="13"
+                                   FontFamily="OpenSansSemibold"
+                                   TextColor="{StaticResource IosOrange}"
+                                   VerticalOptions="Center"/>
+                            <Label Grid.Column="1"
+                                   Text="Hide"
+                                   FontSize="11"
+                                   TextColor="{StaticResource TextSecondary}"
+                                   Padding="6,2"
+                                   VerticalOptions="Center">
+                                <Label.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding DismissBackgroundSetupHelperCommand}"/>
+                                </Label.GestureRecognizers>
+                            </Label>
+                        </Grid>
+
+                        <Label Text="Xiaomi/HyperOS restricts apps from waking up in the background or showing home-screen icon numbers by default. Allow Autostart &amp; App icon badges once:"
+                               FontSize="11"
+                               TextColor="{StaticResource TextSecondary}"
+                               LineBreakMode="WordWrap"/>
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button Grid.Column="0"
+                                    Text="Allow Autostart"
+                                    FontSize="12"
+                                    FontFamily="OpenSansSemibold"
+                                    BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                    TextColor="{StaticResource TextPrimary}"
+                                    HeightRequest="36"
+                                    CornerRadius="10"
+                                    Command="{Binding OpenAutostartSettingsCommand}"/>
+                            <Button Grid.Column="1"
+                                    Text="Icon Badge Settings"
+                                    FontSize="12"
+                                    FontFamily="OpenSansSemibold"
+                                    BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                    TextColor="{StaticResource TextPrimary}"
+                                    HeightRequest="36"
+                                    CornerRadius="10"
+                                    Command="{Binding OpenBadgeSettingsCommand}"/>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Error Banner -->
+                <Border Stroke="#50FF453A"
+                        StrokeShape="RoundRectangle 14"
+                        BackgroundColor="#20FF453A"
+                        Padding="14,10"
+                        IsVisible="{Binding HasError}">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Label Text="⚠️" FontSize="15" VerticalOptions="Center" Margin="0,0,8,0"/>
+                        <Label Grid.Column="1" Text="{Binding ErrorMessage}" FontSize="12" TextColor="#FF453A" VerticalOptions="Center"/>
+                    </Grid>
+                </Border>
+
+                <!-- Status Banner -->
+                <Border Stroke="{StaticResource CardBorder}"
+                        StrokeShape="RoundRectangle 14"
+                        BackgroundColor="{StaticResource CardBackgroundElevated}"
+                        Padding="14,10"
+                        IsVisible="{Binding HasStatusBanner}">
+                    <Label Text="{Binding StatusBannerText}"
+                           FontSize="12"
+                           TextColor="{StaticResource IosGreen}"
+                           LineBreakMode="WordWrap"/>
+                </Border>
+
+                <!-- Empty State -->
+                <Border Stroke="{StaticResource CardBorder}"
+                        StrokeShape="RoundRectangle 22"
+                        BackgroundColor="{StaticResource CardBackground}"
+                        Padding="24,28"
+                        IsVisible="{Binding PendingDrafts.Count, Converter={StaticResource CountToVisibilityConverter}, ConverterParameter=invert}">
+                    <VerticalStackLayout Spacing="14" HorizontalOptions="Center">
+                        <Border WidthRequest="68" HeightRequest="68"
+                                StrokeShape="RoundRectangle 22"
+                                Stroke="Transparent"
+                                BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                HorizontalOptions="Center">
+                            <Label Text="📩" FontSize="34" HorizontalOptions="Center" VerticalOptions="Center"/>
+                        </Border>
+
+                        <VerticalStackLayout Spacing="6" HorizontalOptions="Center">
+                            <Label Text="No Pending SMS Alerts"
+                                   FontSize="18"
+                                   FontFamily="OpenSansSemibold"
+                                   TextColor="{StaticResource TextPrimary}"
+                                   HorizontalTextAlignment="Center"/>
+                            <Label Text="Scan your recent bank and UPI deduction SMS messages to review, edit category/notes, and add them to the right month's ledger."
+                                   FontSize="12"
+                                   TextColor="{StaticResource TextSecondary}"
+                                   HorizontalTextAlignment="Center"
+                                   MaximumWidthRequest="300"/>
+                        </VerticalStackLayout>
+
+                        <Button Text="Scan Last 30 Days SMS 📩"
+                                BackgroundColor="{StaticResource IosBlue}"
+                                TextColor="{StaticResource White}"
+                                FontFamily="OpenSansSemibold"
+                                FontSize="14"
+                                HeightRequest="46"
+                                CornerRadius="14"
+                                Padding="20,0"
+                                HorizontalOptions="Center"
+                                IsEnabled="{Binding IsScanning, Converter={StaticResource InvertedBoolConverter}}"
+                                Command="{Binding ScanSmsCommand}"/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Pending Draft Items List -->
+                <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding PendingDrafts}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="models:SmsTransactionDraft">
+                            <Border Stroke="{StaticResource CardBorder}"
+                                    StrokeShape="RoundRectangle 18"
+                                    BackgroundColor="{StaticResource CardBackground}"
+                                    Padding="16,14">
+                                <VerticalStackLayout Spacing="10">
+
+                                    <!-- Header Row: Merchant + Amount -->
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" VerticalOptions="Center">
+                                        <VerticalStackLayout Spacing="3" VerticalOptions="Center">
+                                            <Label Text="{Binding DisplayTitle}"
+                                                   FontSize="15"
+                                                   FontFamily="OpenSansSemibold"
+                                                   TextColor="{StaticResource TextPrimary}"
+                                                   LineBreakMode="TailTruncation"/>
+                                            <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                                <Border Stroke="Transparent"
+                                                        BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                                        StrokeShape="RoundRectangle 6"
+                                                        Padding="6,2">
+                                                    <Label Text="{Binding Sender}" FontSize="10" TextColor="{StaticResource IosBlue}" FontFamily="OpenSansSemibold"/>
+                                                </Border>
+                                                <Label Text="{Binding FormattedDateTime}" FontSize="11" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                                            </HorizontalStackLayout>
+                                        </VerticalStackLayout>
+
+                                        <Label Grid.Column="1"
+                                               Text="{Binding FormattedAmount}"
+                                               FontSize="18"
+                                               FontFamily="OpenSansSemibold"
+                                               TextColor="{StaticResource TextPrimary}"
+                                               VerticalOptions="Center"/>
+                                    </Grid>
+
+                                    <!-- Category & Payment Method Chips -->
+                                    <HorizontalStackLayout Spacing="8">
+                                        <Border Stroke="{StaticResource CardBorder}"
+                                                BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                                StrokeShape="RoundRectangle 8"
+                                                Padding="8,4">
+                                            <Label Text="{Binding Category, StringFormat='Category: {0}'}" FontSize="11" TextColor="{StaticResource TextPrimary}"/>
+                                        </Border>
+                                        <Border Stroke="{StaticResource CardBorder}"
+                                                BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                                StrokeShape="RoundRectangle 8"
+                                                Padding="8,4">
+                                            <Label Text="{Binding PaymentMethodDisplay}" FontSize="11" TextColor="{StaticResource TextSecondary}"/>
+                                        </Border>
+                                    </HorizontalStackLayout>
+
+                                    <!-- Raw SMS Preview Box -->
+                                    <Border Stroke="Transparent"
+                                            BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                            StrokeShape="RoundRectangle 10"
+                                            Padding="10,8">
+                                        <Label Text="{Binding RawMessage}"
+                                               FontSize="11"
+                                               TextColor="{StaticResource TextSecondary}"
+                                               LineBreakMode="WordWrap"
+                                               MaxLines="3"/>
+                                    </Border>
+
+                                    <!-- Action Buttons: Ignore / Edit / Add -->
+                                    <Grid ColumnDefinitions="Auto,*,*" ColumnSpacing="8">
+                                        <Button Text="✕"
+                                                BackgroundColor="#20FF453A"
+                                                TextColor="#FF453A"
+                                                FontSize="13"
+                                                WidthRequest="42"
+                                                HeightRequest="38"
+                                                CornerRadius="10"
+                                                Padding="0"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:SmsReviewViewModel}}, Path=DismissDraftCommand}"
+                                                CommandParameter="{Binding .}"/>
+
+                                        <Button Grid.Column="1"
+                                                Text="Review &amp; Edit ✏️"
+                                                BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                                TextColor="{StaticResource IosBlue}"
+                                                FontSize="12"
+                                                FontFamily="OpenSansSemibold"
+                                                HeightRequest="38"
+                                                CornerRadius="10"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:SmsReviewViewModel}}, Path=OpenEditModalCommand}"
+                                                CommandParameter="{Binding .}"/>
+
+                                        <Button Grid.Column="2"
+                                                Text="Add to Ledger ✅"
+                                                BackgroundColor="{StaticResource IosGreen}"
+                                                TextColor="{StaticResource White}"
+                                                FontSize="12"
+                                                FontFamily="OpenSansSemibold"
+                                                HeightRequest="38"
+                                                CornerRadius="10"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:SmsReviewViewModel}}, Path=QuickApproveCommand}"
+                                                CommandParameter="{Binding .}"/>
+                                    </Grid>
+
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- Review & Edit Modal Sheet Overlay -->
+        <Grid Grid.RowSpan="2"
+              IsVisible="{Binding IsEditModalOpen}"
+              ZIndex="999">
+            <BoxView BackgroundColor="#B0000000">
+                <BoxView.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding CloseEditModalCommand}"/>
+                </BoxView.GestureRecognizers>
+            </BoxView>
+
+            <Border Stroke="{StaticResource CardBorder}"
+                    StrokeShape="RoundRectangle 24,24,0,0"
+                    BackgroundColor="{StaticResource CardBackground}"
+                    VerticalOptions="End"
+                    MaximumHeightRequest="640"
+                    Padding="18,16,18,22">
+                <ScrollView>
+                    <VerticalStackLayout Spacing="12">
+
+                        <!-- Modal Header -->
+                        <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="Review &amp; Edit Expense"
+                                       FontSize="17"
+                                       FontFamily="OpenSansSemibold"
+                                       TextColor="{StaticResource TextPrimary}"/>
+                                <Label Text="Verify details before adding to your monthly ledger"
+                                       FontSize="11"
+                                       TextColor="{StaticResource TextSecondary}"/>
+                            </VerticalStackLayout>
+
+                            <Button Grid.Column="1"
+                                    Text="✕"
+                                    BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                    TextColor="{StaticResource TextSecondary}"
+                                    WidthRequest="32"
+                                    HeightRequest="32"
+                                    CornerRadius="16"
+                                    Padding="0"
+                                    Command="{Binding CloseEditModalCommand}"/>
+                        </Grid>
+
+                        <!-- Amount & Merchant -->
+                        <Grid ColumnDefinitions="120,*" ColumnSpacing="10">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="Amount (₹)" FontSize="11" TextColor="{StaticResource TextSecondary}"/>
+                                <Border Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource InputBackground}" Padding="10,2">
+                                    <Entry Text="{Binding EditAmountText}" Keyboard="Numeric" TextColor="{StaticResource TextPrimary}" FontSize="15" FontFamily="OpenSansSemibold"/>
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="Merchant / Description" FontSize="11" TextColor="{StaticResource TextSecondary}"/>
+                                <Border Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource InputBackground}" Padding="10,2">
+                                    <Entry Text="{Binding EditMerchantName}" Placeholder="Merchant name" PlaceholderColor="{StaticResource TextTertiary}" TextColor="{StaticResource TextPrimary}" FontSize="14"/>
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <!-- Date & Time -->
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="Expense Date" FontSize="11" TextColor="{StaticResource TextSecondary}"/>
+                                <Border Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource InputBackground}" Padding="10,2">
+                                    <DatePicker Date="{Binding EditDate}" TextColor="{StaticResource TextPrimary}" FontSize="13"/>
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="Time" FontSize="11" TextColor="{StaticResource TextSecondary}"/>
+                                <Border Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource InputBackground}" Padding="10,2">
+                                    <TimePicker Time="{Binding EditTime}" TextColor="{StaticResource TextPrimary}" FontSize="13"/>
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <!-- Category Search & Picker -->
+                        <VerticalStackLayout Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="Category" FontSize="11" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                                <Label Grid.Column="1" Text="{Binding EditSelectedCategory.Name, StringFormat='Selected: {0}'}" FontSize="11" TextColor="{StaticResource IosBlue}" FontFamily="OpenSansSemibold"/>
+                            </Grid>
+
+                            <Border Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource InputBackground}" Padding="10,0">
+                                <Entry Text="{Binding CategorySearchQuery}" Placeholder="Search category..." PlaceholderColor="{StaticResource TextTertiary}" TextColor="{StaticResource TextPrimary}" FontSize="13" HeightRequest="38"/>
+                            </Border>
+
+                            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                                <HorizontalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding FilteredCategories}">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="models:Category">
+                                            <Border Stroke="{StaticResource CardBorder}"
+                                                    BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                                    StrokeShape="RoundRectangle 12"
+                                                    Padding="10,6">
+                                                <Border.GestureRecognizers>
+                                                    <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:SmsReviewViewModel}}, Path=SelectEditCategoryCommand}"
+                                                                          CommandParameter="{Binding .}"/>
+                                                </Border.GestureRecognizers>
+                                                <HorizontalStackLayout Spacing="5" VerticalOptions="Center">
+                                                    <Label Text="{Binding Icon}" FontSize="13"/>
+                                                    <Label Text="{Binding Name}" FontSize="12" TextColor="{StaticResource TextPrimary}"/>
+                                                </HorizontalStackLayout>
+                                            </Border>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </HorizontalStackLayout>
+                            </ScrollView>
+                        </VerticalStackLayout>
+
+                        <!-- Payment Method -->
+                        <VerticalStackLayout Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="Payment Method" FontSize="11" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                                <Label Grid.Column="1" Text="{Binding EditPaymentMethod}" FontSize="11" TextColor="{StaticResource IosGreen}" FontFamily="OpenSansSemibold"/>
+                            </Grid>
+
+                            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                                <HorizontalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding AvailablePaymentMethods}">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="models:PaymentMethod">
+                                            <Border Stroke="{StaticResource CardBorder}"
+                                                    BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                                    StrokeShape="RoundRectangle 10"
+                                                    Padding="10,6">
+                                                <Border.GestureRecognizers>
+                                                    <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:SmsReviewViewModel}}, Path=SelectEditPaymentMethodCommand}"
+                                                                          CommandParameter="{Binding .}"/>
+                                                </Border.GestureRecognizers>
+                                                <Label Text="{Binding .}" FontSize="12" TextColor="{StaticResource TextPrimary}"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </HorizontalStackLayout>
+                            </ScrollView>
+                        </VerticalStackLayout>
+
+                        <!-- Note -->
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Note (Optional)" FontSize="11" TextColor="{StaticResource TextSecondary}"/>
+                            <Border Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource InputBackground}" Padding="10,2">
+                                <Entry Text="{Binding EditNote}" Placeholder="Add a note..." PlaceholderColor="{StaticResource TextTertiary}" TextColor="{StaticResource TextPrimary}" FontSize="13"/>
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <!-- Original SMS Reference -->
+                        <Border Stroke="Transparent"
+                                BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                StrokeShape="RoundRectangle 10"
+                                Padding="10,8"
+                                IsVisible="{Binding EditingDraft.RawMessage, Converter={StaticResource StringNotNullOrEmptyConverter}}">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="ORIGINAL SMS" FontSize="9" CharacterSpacing="1" TextColor="{StaticResource TextTertiary}" FontFamily="OpenSansSemibold"/>
+                                <Label Text="{Binding EditingDraft.RawMessage}" FontSize="11" TextColor="{StaticResource TextSecondary}" LineBreakMode="WordWrap"/>
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <!-- Confirm Save Button -->
+                        <Button Text="Add to Month's Ledger 💾"
+                                BackgroundColor="{StaticResource IosGreen}"
+                                TextColor="{StaticResource White}"
+                                FontFamily="OpenSansSemibold"
+                                FontSize="14"
+                                HeightRequest="48"
+                                CornerRadius="14"
+                                Margin="0,4,0,0"
+                                Command="{Binding SaveEditedAndApproveCommand}"/>
+
+                    </VerticalStackLayout>
+                </ScrollView>
+            </Border>
+        </Grid>
+    </Grid>
+</ContentPage>

@@ -11,6 +11,7 @@ public partial class HomeViewModel : BaseViewModel
     private readonly IExpenseService _expenseService;
     private readonly IExpenseReportService _reportService;
     private readonly IAppUpdateService _appUpdateService;
+    private readonly SmsPendingBadgeWatcher _smsBadgeWatcher;
     private bool _hasCheckedForUpdates;
     private bool _updateBannerDismissed;
 
@@ -28,6 +29,12 @@ public partial class HomeViewModel : BaseViewModel
 
     [ObservableProperty]
     private bool _isRefreshing;
+
+    [ObservableProperty]
+    private int _pendingSmsCount;
+
+    [ObservableProperty]
+    private string _smsActionSubtitle = "Scan & review bank deduction SMS";
 
     [ObservableProperty]
     private bool _hasUpdateBanner;
@@ -53,7 +60,8 @@ public partial class HomeViewModel : BaseViewModel
     public HomeViewModel(
         IExpenseService expenseService,
         IExpenseReportService reportService,
-        IAppUpdateService appUpdateService)
+        IAppUpdateService appUpdateService,
+        ISmsReaderService smsReaderService)
     {
         _expenseService = expenseService;
         _reportService = reportService;
@@ -61,6 +69,7 @@ public partial class HomeViewModel : BaseViewModel
         Title = "Vyaya";
 
         _appUpdateService.StatusChanged += OnAppUpdateStatusChanged;
+        _smsBadgeWatcher = new SmsPendingBadgeWatcher(smsReaderService, UpdatePendingSmsState);
         ApplyUpdateStatus(_appUpdateService.CurrentStatus);
     }
 
@@ -98,6 +107,8 @@ public partial class HomeViewModel : BaseViewModel
                 RecentExpenses.Add(exp);
             }
 
+            await _smsBadgeWatcher.RefreshAsync();
+
             if (!_hasCheckedForUpdates)
             {
                 _hasCheckedForUpdates = true;
@@ -125,6 +136,20 @@ public partial class HomeViewModel : BaseViewModel
     public async Task OpenCsvAnalysisAsync()
     {
         await Shell.Current.GoToAsync("csvAnalysis");
+    }
+
+    [RelayCommand]
+    public async Task OpenSmsReviewAsync()
+    {
+        await Shell.Current.GoToAsync("smsReview");
+    }
+
+    private void UpdatePendingSmsState(int count)
+    {
+        PendingSmsCount = count;
+        SmsActionSubtitle = count > 0
+            ? $"{count} bank deduction(s) waiting for your review"
+            : "Scan & review bank deduction SMS";
     }
 
     [RelayCommand]

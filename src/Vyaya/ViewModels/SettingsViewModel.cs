@@ -13,6 +13,7 @@ public partial class SettingsViewModel : BaseViewModel
     private readonly IExpenseRepository _expenseRepository;
     private readonly IExportService _exportService;
     private readonly IAppUpdateService _appUpdateService;
+    private readonly SmsPendingBadgeWatcher _smsBadgeWatcher;
 
     [ObservableProperty]
     private int _totalExpensesCount;
@@ -41,18 +42,23 @@ public partial class SettingsViewModel : BaseViewModel
     [ObservableProperty]
     private bool _showOpenPlayStoreFallback;
 
+    [ObservableProperty]
+    private int _pendingSmsReviewCount;
+
     public bool IsDebugSimulationSupported => _appUpdateService.IsDebugSimulationSupported;
 
     public SettingsViewModel(
         IExpenseService expenseService,
         IExpenseRepository expenseRepository,
         IExportService exportService,
-        IAppUpdateService appUpdateService)
+        IAppUpdateService appUpdateService,
+        ISmsReaderService smsReaderService)
     {
         _expenseService = expenseService;
         _expenseRepository = expenseRepository;
         _exportService = exportService;
         _appUpdateService = appUpdateService;
+        _smsBadgeWatcher = new SmsPendingBadgeWatcher(smsReaderService, count => PendingSmsReviewCount = count);
         Title = "Settings & Export";
 
         _appUpdateService.StatusChanged += OnAppUpdateStatusChanged;
@@ -92,7 +98,15 @@ public partial class SettingsViewModel : BaseViewModel
                 ? $"₹{sum.ToString("N0", culture)}"
                 : $"₹{sum.ToString("N2", culture)}";
 
-            DatabasePath = Path.Combine(FileSystem.AppDataDirectory, "vyaya_expenses.db3");
+            try
+            {
+                DatabasePath = Path.Combine(FileSystem.AppDataDirectory, "vyaya_expenses.db3");
+            }
+            catch
+            {
+                DatabasePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "vyaya_expenses.db3");
+            }
+            await _smsBadgeWatcher.RefreshAsync();
         }
         catch (Exception ex)
         {
@@ -130,6 +144,12 @@ public partial class SettingsViewModel : BaseViewModel
     public async Task OpenCsvAnalysisAsync()
     {
         await Shell.Current.GoToAsync("csvAnalysis");
+    }
+
+    [RelayCommand]
+    public async Task OpenSmsReviewAsync()
+    {
+        await Shell.Current.GoToAsync("smsReview");
     }
 
     [RelayCommand]

@@ -21,9 +21,13 @@ public partial class MonthlySummaryViewModel : BaseViewModel
     private readonly IExpenseReportService _reportService;
     private readonly IExpenseService _expenseService;
     private readonly IExportService _exportService;
+    private readonly SmsPendingBadgeWatcher _smsBadgeWatcher;
 
     private MonthlyExpenseSummary? _currentSummary;
     private List<Expense> _currentExpenses = new();
+
+    [ObservableProperty]
+    private int _pendingSmsCount;
 
     [ObservableProperty]
     private int _selectedYear;
@@ -66,11 +70,13 @@ public partial class MonthlySummaryViewModel : BaseViewModel
     public MonthlySummaryViewModel(
         IExpenseReportService reportService,
         IExpenseService expenseService,
-        IExportService exportService)
+        IExportService exportService,
+        ISmsReaderService smsReaderService)
     {
         _reportService = reportService;
         _expenseService = expenseService;
         _exportService = exportService;
+        _smsBadgeWatcher = new SmsPendingBadgeWatcher(smsReaderService, count => PendingSmsCount = count);
         Title = "Analytics";
 
         var now = DateTime.Now;
@@ -177,6 +183,7 @@ public partial class MonthlySummaryViewModel : BaseViewModel
             }
 
             RefreshChart();
+            await _smsBadgeWatcher.RefreshAsync();
         }
         catch (Exception ex)
         {
@@ -298,6 +305,12 @@ public partial class MonthlySummaryViewModel : BaseViewModel
     public async Task OpenCsvAnalysisAsync()
     {
         await Shell.Current.GoToAsync("csvAnalysis");
+    }
+
+    [RelayCommand]
+    public async Task OpenSmsReviewAsync()
+    {
+        await Shell.Current.GoToAsync("smsReview");
     }
 
     [RelayCommand]

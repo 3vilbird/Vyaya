@@ -27,6 +27,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<AppDatabase>();
         builder.Services.AddSingleton<ICategoryRepository, CategoryRepository>();
         builder.Services.AddSingleton<IExpenseRepository, ExpenseRepository>();
+        builder.Services.AddSingleton<ISmsDraftRepository, SmsDraftRepository>();
 
         // Domain Services
         builder.Services.AddSingleton<ICategoryService, CategoryService>();
@@ -34,11 +35,15 @@ public static class MauiProgram
         builder.Services.AddSingleton<IExpenseReportService, ExpenseReportService>();
         builder.Services.AddSingleton<IExportService, ExportService>();
         builder.Services.AddSingleton<ICsvImportService, CsvImportService>();
+        builder.Services.AddSingleton<IBankSmsParser, BankSmsParser>();
+        builder.Services.AddSingleton<SmsReviewCoordinator>();
 
 #if ANDROID
         builder.Services.AddSingleton<IAppUpdateService, Platforms.Android.PlayStoreAppUpdateService>();
+        builder.Services.AddSingleton<ISmsReaderService, Platforms.Android.AndroidSmsReaderService>();
 #else
         builder.Services.AddSingleton<IAppUpdateService, DefaultAppUpdateService>();
+        builder.Services.AddSingleton<ISmsReaderService, DefaultSmsReaderService>();
 #endif
 
         // ViewModels
@@ -49,6 +54,7 @@ public static class MauiProgram
         builder.Services.AddTransient<MonthlySummaryViewModel>();
         builder.Services.AddTransient<SettingsViewModel>();
         builder.Services.AddTransient<CsvAnalysisViewModel>();
+        builder.Services.AddTransient<SmsReviewViewModel>();
 
         // Views
         builder.Services.AddTransient<HomePage>();
@@ -58,6 +64,7 @@ public static class MauiProgram
         builder.Services.AddTransient<MonthlySummaryPage>();
         builder.Services.AddTransient<SettingsPage>();
         builder.Services.AddTransient<CsvAnalysisPage>();
+        builder.Services.AddTransient<SmsReviewPage>();
 
         return builder.Build();
     }

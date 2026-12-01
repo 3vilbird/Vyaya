@@ -4,6 +4,7 @@
              xmlns:vm="clr-namespace:Vyaya.ViewModels"
              xmlns:models="clr-namespace:Vyaya.Models"
              xmlns:conv="clr-namespace:Vyaya.Converters"
+             xmlns:controls="clr-namespace:Vyaya.Controls"
              x:Class="Vyaya.Views.ExpensesPage"
              x:DataType="vm:ExpensesViewModel"
              Title="Expense History"
@@ -157,6 +158,11 @@
                 </CollectionView>
             </Grid>
         </RefreshView>
+
+        <controls:PendingSmsFloatingBadge Grid.RowSpan="3"
+                                          Margin="0,0,2,18"
+                                          PendingCount="{Binding PendingSmsCount}"
+                                          TapCommand="{Binding OpenSmsReviewCommand}"/>
 
     </Grid>
 </ContentPage>

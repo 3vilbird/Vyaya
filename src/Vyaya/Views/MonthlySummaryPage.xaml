@@ -4,6 +4,7 @@
              xmlns:vm="clr-namespace:Vyaya.ViewModels"
              xmlns:models="clr-namespace:Vyaya.Models"
              xmlns:conv="clr-namespace:Vyaya.Converters"
+             xmlns:controls="clr-namespace:Vyaya.Controls"
              x:Class="Vyaya.Views.MonthlySummaryPage"
              x:DataType="vm:MonthlySummaryViewModel"
              Title="Analytics"
@@ -20,7 +21,7 @@
     <Grid>
         <!-- Main Page Content -->
         <ScrollView>
-            <VerticalStackLayout Padding="18,12,18,30" Spacing="18">
+            <VerticalStackLayout Padding="18,12,18,88" Spacing="18">
 
                 <!-- Month Switcher Strip -->
                 <Border Stroke="{StaticResource CardBorder}"
@@ -254,6 +255,9 @@
 
             </VerticalStackLayout>
         </ScrollView>
+
+        <controls:PendingSmsFloatingBadge PendingCount="{Binding PendingSmsCount}"
+                                          TapCommand="{Binding OpenSmsReviewCommand}"/>
 
         <!-- Premium iOS-Style Modal Bottom Sheet Overlay -->
         <Grid IsVisible="{Binding IsBasisModalOpen}"

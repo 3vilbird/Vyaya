@@ -4,6 +4,7 @@
              xmlns:vm="clr-namespace:Vyaya.ViewModels"
              xmlns:models="clr-namespace:Vyaya.Models"
              xmlns:conv="clr-namespace:Vyaya.Converters"
+             xmlns:controls="clr-namespace:Vyaya.Controls"
              x:Class="Vyaya.Views.HomePage"
              x:DataType="vm:HomeViewModel"
              Title="Vyaya"
@@ -16,9 +17,10 @@
         </ResourceDictionary>
     </ContentPage.Resources>
 
-    <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadDataCommand}">
-        <ScrollView>
-            <VerticalStackLayout Padding="16,12,16,24" Spacing="18">
+    <Grid>
+        <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding LoadDataCommand}">
+            <ScrollView>
+                <VerticalStackLayout Padding="16,12,16,84" Spacing="18">
 
                 <!-- Header / App Title -->
                 <Grid ColumnDefinitions="*,Auto" Margin="4,4,4,0">
@@ -187,6 +189,70 @@
                     </Grid>
                 </Border>
 
+                <!-- Secondary Action Card: Bank SMS Review Queue -->
+                <Border Stroke="{StaticResource CardBorder}"
+                        StrokeShape="RoundRectangle 18"
+                        BackgroundColor="{StaticResource CardBackground}"
+                        Padding="16,14">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding OpenSmsReviewCommand}"/>
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" VerticalOptions="Center">
+                        <Grid WidthRequest="48" HeightRequest="48">
+                            <Border WidthRequest="44" HeightRequest="44"
+                                    HorizontalOptions="Start"
+                                    VerticalOptions="End"
+                                    StrokeShape="RoundRectangle 12"
+                                    Stroke="Transparent"
+                                    BackgroundColor="#20FF9F0A">
+                                <Label Text="📩" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center"/>
+                            </Border>
+
+                            <Border IsVisible="{Binding PendingSmsCount, Converter={StaticResource CountToVisibilityConverter}}"
+                                    HorizontalOptions="End"
+                                    VerticalOptions="Start"
+                                    MinimumWidthRequest="20"
+                                    HeightRequest="20"
+                                    Padding="5,0"
+                                    StrokeShape="RoundRectangle 10"
+                                    Stroke="{StaticResource CardBackground}"
+                                    StrokeThickness="1.5"
+                                    BackgroundColor="{StaticResource IosRed}">
+                                <Label Text="{Binding PendingSmsCount}"
+                                       FontSize="10"
+                                       FontAttributes="Bold"
+                                       FontFamily="OpenSansSemibold"
+                                       TextColor="{StaticResource White}"
+                                       HorizontalOptions="Center"
+                                       VerticalOptions="Center"/>
+                            </Border>
+                        </Grid>
+
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                            <Label Text="Bank SMS Review" FontSize="16" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextPrimary}"/>
+                            <Label Text="{Binding SmsActionSubtitle}" FontSize="12" TextColor="{StaticResource TextSecondary}" LineBreakMode="TailTruncation"/>
+                        </VerticalStackLayout>
+
+                        <Grid Grid.Column="2" VerticalOptions="Center">
+                            <Border IsVisible="{Binding PendingSmsCount, Converter={StaticResource CountToVisibilityConverter}}"
+                                    StrokeShape="RoundRectangle 10"
+                                    BackgroundColor="#25FF9F0A"
+                                    Padding="10,6"
+                                    VerticalOptions="Center">
+                                <Label Text="{Binding PendingSmsCount, StringFormat='{0} pending'}" FontSize="12" FontFamily="OpenSansSemibold" TextColor="{StaticResource IosOrange}"/>
+                            </Border>
+
+                            <Border IsVisible="{Binding PendingSmsCount, Converter={StaticResource CountToVisibilityConverter}, ConverterParameter=invert}"
+                                    StrokeShape="RoundRectangle 10"
+                                    BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                    Padding="12,6"
+                                    VerticalOptions="Center">
+                                <Label Text="Review" FontSize="13" FontFamily="OpenSansSemibold" TextColor="{StaticResource IosOrange}"/>
+                            </Border>
+                        </Grid>
+                    </Grid>
+                </Border>
+
                 <!-- Top Categories Section (if any) -->
                 <VerticalStackLayout Spacing="10" IsVisible="{Binding TopCategories.Count, Converter={StaticResource CountToVisibilityConverter}}">
                     <Grid ColumnDefinitions="*,Auto" Margin="4,0">
@@ -295,5 +361,9 @@
 
             </VerticalStackLayout>
         </ScrollView>
-    </RefreshView>
+        </RefreshView>
+
+        <controls:PendingSmsFloatingBadge PendingCount="{Binding PendingSmsCount}"
+                                          TapCommand="{Binding OpenSmsReviewCommand}"/>
+    </Grid>
 </ContentPage>

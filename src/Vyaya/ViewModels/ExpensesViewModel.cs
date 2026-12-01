@@ -23,6 +23,10 @@ public partial class ExpensesViewModel : BaseViewModel
 {
     private readonly IExpenseService _expenseService;
     private readonly ICategoryService _categoryService;
+    private readonly SmsPendingBadgeWatcher _smsBadgeWatcher;
+
+    [ObservableProperty]
+    private int _pendingSmsCount;
 
     [ObservableProperty]
     private string _searchQuery = string.Empty;
@@ -50,10 +54,14 @@ public partial class ExpensesViewModel : BaseViewModel
     public List<string> MethodFilters { get; } = new() { "All", "Cash", "UPI", "CreditCard", "DebitCard", "BankTransfer", "Other" };
     public List<string> StatusFilters { get; } = new() { "All", "Paid", "Recorded", "Pending", "Failed", "Cancelled", "Unknown" };
 
-    public ExpensesViewModel(IExpenseService expenseService, ICategoryService categoryService)
+    public ExpensesViewModel(
+        IExpenseService expenseService,
+        ICategoryService categoryService,
+        ISmsReaderService smsReaderService)
     {
         _expenseService = expenseService;
         _categoryService = categoryService;
+        _smsBadgeWatcher = new SmsPendingBadgeWatcher(smsReaderService, count => PendingSmsCount = count);
         Title = "Expense History";
     }
 
@@ -125,6 +133,8 @@ public partial class ExpensesViewModel : BaseViewModel
 
                 GroupedExpenses.Add(new ExpenseDateGroup(header, totalFormatted, g.OrderByDescending(e => e.EffectiveDateLocal)));
             }
+
+            await _smsBadgeWatcher.RefreshAsync();
         }
         catch (Exception ex)
         {
@@ -176,6 +186,12 @@ public partial class ExpensesViewModel : BaseViewModel
             { "Expense", expense }
         };
         await Shell.Current.GoToAsync("expenseDetail", navParams);
+    }
+
+    [RelayCommand]
+    public async Task OpenSmsReviewAsync()
+    {
+        await Shell.Current.GoToAsync("smsReview");
     }
 
     [RelayCommand]
