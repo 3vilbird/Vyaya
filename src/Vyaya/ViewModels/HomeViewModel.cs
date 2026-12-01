@@ -10,6 +10,9 @@ public partial class HomeViewModel : BaseViewModel
 {
     private readonly IExpenseService _expenseService;
     private readonly IExpenseReportService _reportService;
+    private readonly IAppUpdateService _appUpdateService;
+    private bool _hasCheckedForUpdates;
+    private bool _updateBannerDismissed;
 
     [ObservableProperty]
     private string _monthlyTotal = "₹0";
@@ -26,14 +29,39 @@ public partial class HomeViewModel : BaseViewModel
     [ObservableProperty]
     private bool _isRefreshing;
 
+    [ObservableProperty]
+    private bool _hasUpdateBanner;
+
+    [ObservableProperty]
+    private bool _isUpdateDownloaded;
+
+    [ObservableProperty]
+    private bool _isUpdateDownloading;
+
+    [ObservableProperty]
+    private string _updateBannerTitle = string.Empty;
+
+    [ObservableProperty]
+    private string _updateBannerSubtitle = string.Empty;
+
+    [ObservableProperty]
+    private string _updateActionButtonText = "Update";
+
     public ObservableCollection<Expense> RecentExpenses { get; } = new();
     public ObservableCollection<CategoryExpenseSummary> TopCategories { get; } = new();
 
-    public HomeViewModel(IExpenseService expenseService, IExpenseReportService reportService)
+    public HomeViewModel(
+        IExpenseService expenseService,
+        IExpenseReportService reportService,
+        IAppUpdateService appUpdateService)
     {
         _expenseService = expenseService;
         _reportService = reportService;
+        _appUpdateService = appUpdateService;
         Title = "Vyaya";
+
+        _appUpdateService.StatusChanged += OnAppUpdateStatusChanged;
+        ApplyUpdateStatus(_appUpdateService.CurrentStatus);
     }
 
     [RelayCommand]
@@ -68,6 +96,12 @@ public partial class HomeViewModel : BaseViewModel
             foreach (var exp in recents)
             {
                 RecentExpenses.Add(exp);
+            }
+
+            if (!_hasCheckedForUpdates)
+            {
+                _hasCheckedForUpdates = true;
+                _ = CheckForUpdatesSilentlyAsync();
             }
         }
         catch (Exception ex)
@@ -116,5 +150,109 @@ public partial class HomeViewModel : BaseViewModel
             { "Expense", expense }
         };
         await Shell.Current.GoToAsync("expenseDetail", navParams);
+    }
+
+    [RelayCommand]
+    public async Task TriggerAppUpdateAsync()
+    {
+        var state = _appUpdateService.CurrentStatus.State;
+        if (state == AppUpdateAvailabilityState.UpdateDownloaded)
+        {
+            await _appUpdateService.CompleteUpdateAsync();
+        }
+        else if (state == AppUpdateAvailabilityState.UpdateAvailable)
+        {
+            var started = await _appUpdateService.StartInAppUpdateAsync(immediate: false);
+            if (!started)
+            {
+                await _appUpdateService.OpenStorePageAsync();
+            }
+        }
+    }
+
+    [RelayCommand]
+    public void DismissUpdateBanner()
+    {
+        _updateBannerDismissed = true;
+        HasUpdateBanner = false;
+    }
+
+    private async Task CheckForUpdatesSilentlyAsync()
+    {
+        try
+        {
+            var result = await _appUpdateService.CheckForUpdateAsync(userInitiated: false);
+            RunOnMainThread(() => ApplyUpdateStatus(result));
+        }
+        catch { }
+    }
+
+    private void OnAppUpdateStatusChanged(object? sender, AppUpdateInfoResult result)
+    {
+        RunOnMainThread(() => ApplyUpdateStatus(result));
+    }
+
+    private void ApplyUpdateStatus(AppUpdateInfoResult status)
+    {
+        switch (status.State)
+        {
+            case AppUpdateAvailabilityState.UpdateAvailable:
+                if (_updateBannerDismissed)
+                {
+                    HasUpdateBanner = false;
+                    return;
+                }
+                IsUpdateDownloaded = false;
+                IsUpdateDownloading = false;
+                UpdateBannerTitle = "Update Available";
+                UpdateBannerSubtitle = status.AvailableVersionCode.HasValue
+                    ? $"Version build {status.AvailableVersionCode} is ready on Google Play"
+                    : "A newer version of Vyaya is ready to install";
+                UpdateActionButtonText = "Update";
+                HasUpdateBanner = true;
+                break;
+
+            case AppUpdateAvailabilityState.UpdateDownloading:
+                IsUpdateDownloaded = false;
+                IsUpdateDownloading = true;
+                UpdateBannerTitle = "Downloading Update...";
+                UpdateBannerSubtitle = status.TotalBytesToDownload > 0
+                    ? $"{status.ProgressPercentage}% downloaded"
+                    : "Updating Vyaya in the background";
+                UpdateActionButtonText = $"{status.ProgressPercentage}%";
+                HasUpdateBanner = true;
+                break;
+
+            case AppUpdateAvailabilityState.UpdateDownloaded:
+                _updateBannerDismissed = false;
+                IsUpdateDownloaded = true;
+                IsUpdateDownloading = false;
+                UpdateBannerTitle = "Update Ready to Install";
+                UpdateBannerSubtitle = "Restart Vyaya to finish applying the update";
+                UpdateActionButtonText = "Restart";
+                HasUpdateBanner = true;
+                break;
+
+            default:
+                IsUpdateDownloaded = false;
+                IsUpdateDownloading = false;
+                HasUpdateBanner = false;
+                break;
+        }
+    }
+
+    private static void RunOnMainThread(Action action)
+    {
+        try
+        {
+            if (MainThread.IsMainThread)
+                action();
+            else
+                MainThread.BeginInvokeOnMainThread(action);
+        }
+        catch
+        {
+            action();
+        }
     }
 }

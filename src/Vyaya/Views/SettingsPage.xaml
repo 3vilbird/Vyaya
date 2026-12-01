@@ -2,10 +2,17 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:Vyaya.ViewModels"
+             xmlns:conv="clr-namespace:Vyaya.Converters"
              x:Class="Vyaya.Views.SettingsPage"
              x:DataType="vm:SettingsViewModel"
              Title="Settings &amp; Export"
              BackgroundColor="{StaticResource PageBackground}">
+
+    <ContentPage.Resources>
+        <ResourceDictionary>
+            <conv:InvertedBoolConverter x:Key="InvertedBoolConverter"/>
+        </ResourceDictionary>
+    </ContentPage.Resources>
 
     <ScrollView>
         <VerticalStackLayout Padding="18,12,18,30" Spacing="16">
@@ -165,6 +172,43 @@
                         <Label Text="App Version (Build)" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
                         <Label Grid.Column="1" Text="{Binding AppVersion}" FontSize="14" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextPrimary}"/>
                     </Grid>
+
+                    <BoxView HeightRequest="1" Color="{StaticResource CardBorder}"/>
+
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="{Binding UpdateStatusText}"
+                               FontSize="12"
+                               TextColor="{StaticResource TextSecondary}"
+                               LineBreakMode="WordWrap"/>
+
+                        <Button Text="{Binding UpdateButtonText}"
+                                BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                TextColor="{StaticResource IosBlue}"
+                                FontSize="13"
+                                FontFamily="OpenSansSemibold"
+                                HeightRequest="44"
+                                CornerRadius="12"
+                                IsEnabled="{Binding IsCheckingForUpdate, Converter={StaticResource InvertedBoolConverter}}"
+                                Command="{Binding CheckOrApplyUpdateCommand}"/>
+
+                        <Button Text="Open on Google Play ↗"
+                                BackgroundColor="Transparent"
+                                TextColor="{StaticResource IosGreen}"
+                                FontSize="12"
+                                HeightRequest="36"
+                                IsVisible="{Binding ShowOpenPlayStoreFallback}"
+                                Command="{Binding OpenPlayStoreCommand}"/>
+
+                        <Button Text="🧪 Simulate Play Update (Debug)"
+                                BackgroundColor="#20FF9F0A"
+                                TextColor="{StaticResource IosOrange}"
+                                FontSize="12"
+                                FontFamily="OpenSansSemibold"
+                                HeightRequest="40"
+                                CornerRadius="10"
+                                IsVisible="{Binding IsDebugSimulationSupported}"
+                                Command="{Binding SimulateUpdateCommand}"/>
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
             </Border>
 

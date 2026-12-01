@@ -1,0 +1,181 @@
+using Vyaya.Models;
+using Vyaya.Services;
+using Vyaya.Tests.Services;
+using Vyaya.ViewModels;
+using Xunit;
+
+namespace Vyaya.Tests.ViewModels;
+
+public class MockAppUpdateService : IAppUpdateService
+{
+    public event EventHandler<AppUpdateInfoResult>? StatusChanged;
+
+    public AppUpdateInfoResult CurrentStatus { get; private set; } = new()
+    {
+        State = AppUpdateAvailabilityState.Unknown,
+        Message = "Initial"
+    };
+
+    public AppUpdateInfoResult NextCheckResult { get; set; } = new()
+    {
+        State = AppUpdateAvailabilityState.UpToDate,
+        Message = "Up to date"
+    };
+
+    public bool StartInAppUpdateCalled { get; private set; }
+    public bool CompleteUpdateCalled { get; private set; }
+    public bool OpenStorePageCalled { get; private set; }
+    public bool StartInAppUpdateReturnValue { get; set; } = true;
+    public bool IsDebugSimulationSupported => false;
+
+    public void EmitStatus(AppUpdateInfoResult status)
+    {
+        CurrentStatus = status;
+        StatusChanged?.Invoke(this, status);
+    }
+
+    public Task<AppUpdateInfoResult> CheckForUpdateAsync(bool userInitiated = false)
+    {
+        EmitStatus(NextCheckResult);
+        return Task.FromResult(NextCheckResult);
+    }
+
+    public Task<bool> StartInAppUpdateAsync(bool immediate = false)
+    {
+        StartInAppUpdateCalled = true;
+        return Task.FromResult(StartInAppUpdateReturnValue);
+    }
+
+    public Task CompleteUpdateAsync()
+    {
+        CompleteUpdateCalled = true;
+        return Task.CompletedTask;
+    }
+
+    public Task OpenStorePageAsync()
+    {
+        OpenStorePageCalled = true;
+        return Task.CompletedTask;
+    }
+
+    public Task SimulateUpdateAvailableAsync() => Task.CompletedTask;
+}
+
+public class MockExportService : IExportService
+{
+    public Task<string> GenerateExportCsvAsync(List<Expense> expenses) => Task.FromResult(string.Empty);
+    public Task<string> ExportExpensesToFileAsync(List<Expense> expenses, string fileNamePrefix = "Vyaya_Expenses") => Task.FromResult(string.Empty);
+    public Task<bool> ShareExportedFileAsync(string filePath, string title = "Export Expenses") => Task.FromResult(true);
+}
+
+public class AppUpdateViewModelTests
+{
+    [Fact]
+    public async Task HomeViewModel_ShowsBannerOnUpdateAvailable_AndTriggersInAppUpdate()
+    {
+        var expenseRepo = new MockExpenseRepository();
+        var catRepo = new MockCategoryRepository();
+        var expenseService = new ExpenseService(expenseRepo);
+        var reportService = new ExpenseReportService(expenseRepo, catRepo);
+        var updateService = new MockAppUpdateService();
+
+        var vm = new HomeViewModel(expenseService, reportService, updateService);
+        Assert.False(vm.HasUpdateBanner);
+
+        updateService.EmitStatus(new AppUpdateInfoResult
+        {
+            State = AppUpdateAvailabilityState.UpdateAvailable,
+            AvailableVersionCode = 6,
+            Message = "New update available"
+        });
+
+        Assert.True(vm.HasUpdateBanner);
+        Assert.Equal("Update Available", vm.UpdateBannerTitle);
+        Assert.Equal("Update", vm.UpdateActionButtonText);
+
+        await vm.TriggerAppUpdateAsync();
+        Assert.True(updateService.StartInAppUpdateCalled);
+    }
+
+    [Fact]
+    public async Task HomeViewModel_DismissesAvailableBanner_ButReshowsWhenDownloaded()
+    {
+        var expenseRepo = new MockExpenseRepository();
+        var catRepo = new MockCategoryRepository();
+        var vm = new HomeViewModel(new ExpenseService(expenseRepo), new ExpenseReportService(expenseRepo, catRepo), new MockAppUpdateService());
+
+        var updateService = new MockAppUpdateService();
+        vm = new HomeViewModel(new ExpenseService(expenseRepo), new ExpenseReportService(expenseRepo, catRepo), updateService);
+
+        updateService.EmitStatus(new AppUpdateInfoResult
+        {
+            State = AppUpdateAvailabilityState.UpdateAvailable,
+            AvailableVersionCode = 6
+        });
+        Assert.True(vm.HasUpdateBanner);
+
+        vm.DismissUpdateBanner();
+        Assert.False(vm.HasUpdateBanner);
+
+        // Once download finishes, banner should appear with Restart button
+        updateService.EmitStatus(new AppUpdateInfoResult
+        {
+            State = AppUpdateAvailabilityState.UpdateDownloaded,
+            AvailableVersionCode = 6
+        });
+        Assert.True(vm.HasUpdateBanner);
+        Assert.True(vm.IsUpdateDownloaded);
+        Assert.Equal("Restart", vm.UpdateActionButtonText);
+
+        await vm.TriggerAppUpdateAsync();
+        Assert.True(updateService.CompleteUpdateCalled);
+    }
+
+    [Fact]
+    public async Task SettingsViewModel_CheckForUpdate_TriggersFlowWhenAvailable_AndFallbackWhenNotSupported()
+    {
+        var expenseRepo = new MockExpenseRepository();
+        var updateService = new MockAppUpdateService();
+        var vm = new SettingsViewModel(new ExpenseService(expenseRepo), expenseRepo, new MockExportService(), updateService);
+
+        updateService.NextCheckResult = new AppUpdateInfoResult
+        {
+            State = AppUpdateAvailabilityState.UpdateAvailable,
+            AvailableVersionCode = 7,
+            Message = "A new update is available on Google Play."
+        };
+
+        await vm.CheckOrApplyUpdateAsync();
+        Assert.True(updateService.StartInAppUpdateCalled);
+        Assert.Equal("Update Now ⬇️", vm.UpdateButtonText);
+        Assert.False(vm.ShowOpenPlayStoreFallback);
+
+        // Sideloaded / not Play-owned exposes Play Store fallback button
+        updateService.EmitStatus(new AppUpdateInfoResult
+        {
+            State = AppUpdateAvailabilityState.NotSupported,
+            Message = "In-app updates require installation from Google Play."
+        });
+        Assert.True(vm.ShowOpenPlayStoreFallback);
+    }
+
+    [Fact]
+    public void AppUpdateInfoResult_ComputesProgressPercentageSafely()
+    {
+        var downloading = new AppUpdateInfoResult
+        {
+            State = AppUpdateAvailabilityState.UpdateDownloading,
+            BytesDownloaded = 250,
+            TotalBytesToDownload = 1000
+        };
+        Assert.Equal(25, downloading.ProgressPercentage);
+
+        var zeroTotal = new AppUpdateInfoResult
+        {
+            State = AppUpdateAvailabilityState.UpdateDownloading,
+            BytesDownloaded = 0,
+            TotalBytesToDownload = 0
+        };
+        Assert.Equal(0, zeroTotal.ProgressPercentage);
+    }
+}
