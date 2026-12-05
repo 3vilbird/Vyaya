@@ -58,6 +58,30 @@ public class BankSmsParserTests
     }
 
     [Theory]
+    // 4 digits (no comma, comma, decimals, ₹, contextual)
+    [InlineData("Sent Rs.2047 From HDFC Bank A/C *4949 To BESCOM BILL Ref 123456789012", 2047)]
+    [InlineData("Your A/c XX1234 debited for Rs. 2047.50 on 05-12-26 at BESCOM", 2047.50)]
+    [InlineData("Sent Rs.2,047 From HDFC Bank A/C *4949 To BESCOM BILL Ref 123456789012", 2047)]
+    [InlineData("Paid ₹2047 to Merchant Store via UPI Ref 987654321012", 2047)]
+    [InlineData("Dear user, A/c X1234 debited by 2047 on 05Dec26 trf to Electricity Board", 2047)]
+    // 5 digits (no comma, comma, decimals, contextual)
+    [InlineData("INR 12345 spent on Card XX4567 at Electronics Store", 12345)]
+    [InlineData("Your A/c XX1234 debited for Rs. 25,499.75 on 05-12-26 at Apple Store", 25499.75)]
+    [InlineData("Dear user, A/c X1234 debited by 54321 on 05Dec26 trf to Laptop Store", 54321)]
+    // 6 digits (no comma, Indian commas, decimals, contextual)
+    [InlineData("Rs. 123456 debited from A/c XX1234 for Home Appliance Ref 112233445566", 123456)]
+    [InlineData("Paid ₹246810.50 to Car Dealer via NEFT Ref 112233445566", 246810.50)]
+    [InlineData("Rs. 1,25,000.75 debited from A/c XX1234 for Rent via NEFT Ref 112233445566", 125000.75)]
+    [InlineData("Dear user, A/c X1234 debited by 150000 on 05Dec26 trf to Builder", 150000)]
+    public void TryParseDebitSms_ParsesFourPlusDigitAmountsWithoutTruncation(string sms, double expected)
+    {
+        var draft = _parser.TryParseDebitSms("AD-BANK", sms, DateTime.UtcNow);
+
+        Assert.NotNull(draft);
+        Assert.Equal((decimal)expected, draft!.Amount);
+    }
+
+    [Theory]
     [InlineData("482910 is your OTP for Rs.500.00 transaction at Amazon. Do not share OTP with anyone.")]
     [InlineData("Your A/c XX1234 has been credited with INR 15,000.00 on 01-12-26 by NEFT.")]
     [InlineData("Transaction of Rs.320.00 on your HDFC Card XX1122 at Uber was declined due to insufficient limit.")]

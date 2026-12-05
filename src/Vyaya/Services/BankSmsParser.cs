@@ -54,10 +54,10 @@ public partial class BankSmsParser : IBankSmsParser
         "dr."
     };
 
-    [GeneratedRegex(@"(?i)\b(?:rs\.?|inr|₹)\s*([0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)")]
+    [GeneratedRegex(@"(?i)(?:(?<![A-Za-z0-9])(?:rs\.?|inr)(?![A-Za-z])|₹)\s*([0-9]{1,3}(?:,[0-9]{2,3})+(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)(?![0-9])")]
     private static partial Regex CurrencyAmountRegex();
 
-    [GeneratedRegex(@"(?i)\b(?:debited\s+(?:by|for|with|of)|spent\s+(?:of)?|paid\s+(?:of)?)\s*(?:rs\.?|inr|₹)?\s*([0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)")]
+    [GeneratedRegex(@"(?i)\b(?:debited\s+(?:by|for|with|of)|spent\s+(?:of)?|paid\s+(?:of)?)\s*(?:rs\.?|inr|₹)?\s*([0-9]{1,3}(?:,[0-9]{2,3})+(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)(?![0-9])")]
     private static partial Regex ContextualAmountRegex();
 
     [GeneratedRegex(@"(?i)\b(?:UPI\s*Ref(?:\s*No)?|Ref(?:\s*No)?|UTR|RRN|Txn\s*Id|Transaction\s*Id)\s*[:.#-]?\s*([A-Za-z0-9]{6,24})")]
