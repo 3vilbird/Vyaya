@@ -22,9 +22,13 @@ public partial class BankSmsParser : IBankSmsParser
         "apply now",
         "loan offer",
         "credit limit increase",
-        "available credit limit",
         "minimum amount due",
+        "minimum payment",
+        "is due",
         "bill is due",
+        "payment is due",
+        "payment due",
+        "payment reminder",
         "declined",
         "unsuccessful",
         "has failed",
@@ -33,7 +37,7 @@ public partial class BankSmsParser : IBankSmsParser
         "is reversed",
         "has been reversed",
         "credited to your",
-        "has been credited",
+        "has been credited with",
         "deposited in your",
         "deposited to your",
         "received in your",
@@ -44,23 +48,47 @@ public partial class BankSmsParser : IBankSmsParser
     private static readonly string[] DebitSignals = new[]
     {
         "debited",
+        "debitted",
+        "autodebited",
+        "upi debit",
+        "auto debit",
+        "auto-debit",
         "spent",
         "withdrawn",
+        "wdl",
         "paid",
         "deducted",
         "sent",
+        "transferred",
+        "trf to",
+        "trfd",
         "charged",
         "purchase",
+        "upi txn",
+        "pos txn",
+        "ecom txn",
+        "txn of",
+        "transaction of",
+        "card used",
+        "has been used",
+        "used at",
+        "used for",
         "dr."
     };
 
-    [GeneratedRegex(@"(?i)\b(?:rs\.?|inr|₹)\s*([0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)")]
+    [GeneratedRegex(@"(?i)(?:(?<![A-Za-z0-9])(?:rs\.?|inr\.?)(?![A-Za-z])|₹)\s*[:.-]?\s*([0-9]{1,3}(?:,[0-9]{2,3})+(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)(?![0-9])")]
     private static partial Regex CurrencyAmountRegex();
 
-    [GeneratedRegex(@"(?i)\b(?:debited\s+(?:by|for|with|of)|spent\s+(?:of)?|paid\s+(?:of)?)\s*(?:rs\.?|inr|₹)?\s*([0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)")]
+    [GeneratedRegex(@"(?i)(?<![0-9])([0-9]{1,3}(?:,[0-9]{2,3})+(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)\s*(?:rs\.?|inr\.?|₹)(?![A-Za-z])")]
+    private static partial Regex SuffixCurrencyAmountRegex();
+
+    [GeneratedRegex(@"(?i)\b(?:debited|debitted|spent|paid|deducted|withdrawn|transferred|trfd|payment|debit|txn|amt|amount)\s*(?:by|for|with|of|to)?\s*[:.-]?\s*(?:rs\.?|inr\.?|₹)?\s*([0-9]{1,3}(?:,[0-9]{2,3})+(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)(?![0-9])")]
     private static partial Regex ContextualAmountRegex();
 
-    [GeneratedRegex(@"(?i)\b(?:UPI\s*Ref(?:\s*No)?|Ref(?:\s*No)?|UTR|RRN|Txn\s*Id|Transaction\s*Id)\s*[:.#-]?\s*([A-Za-z0-9]{6,24})")]
+    [GeneratedRegex(@"(?i)(?:\bdebit\b(?!\s*card)|\bpayment\b(?!\s*(?:failed|declined|due|reminder|received))|\bdr\b(?=\s*(?:from|by|to|of|for|rs\.?|inr|₹|[0-9/]))|(?<=(?:rs\.?|inr\.?|₹)\s*[0-9,.]+\s*)\bdr\b)")]
+    private static partial Regex ExtraDebitVerbRegex();
+
+    [GeneratedRegex(@"(?i)(?:\b(?:(?:UPI\s*)?Ref(?:\.?\s*No\.?)?|UTR|RRN|Txn(?:\s*(?:Id|No|#))?|Transaction\s*Id)\s*[:.#-]?\s*([A-Za-z0-9]{6,24})|\bUPI\/([0-9]{8,20}))")]
     private static partial Regex ReferenceRegex();
 
     [GeneratedRegex(@"(?i)\b(?:to\s+VPA|VPA)\s+([A-Za-z0-9.\-_]+@[A-Za-z0-9]+)(?:\s*\(([^)]+)\))?")]
@@ -78,6 +106,44 @@ public partial class BankSmsParser : IBankSmsParser
     [GeneratedRegex(@"\s+")]
     private static partial Regex WhitespaceRegex();
 
+    [GeneratedRegex(@"\s*\*/=[A-Za-z0-9+/=_-]{4,24}\s*$")]
+    private static partial Regex CarrierTrailerRegex();
+
+    public static string NormalizeSmsBody(string body)
+    {
+        var singleSpaced = WhitespaceRegex().Replace(body.Trim(), " ");
+        return CarrierTrailerRegex().Replace(singleSpaced, string.Empty).Trim();
+    }
+
+    public string DiagnoseRejectionReason(string body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+            return "empty";
+
+        var normalizedBody = NormalizeSmsBody(body);
+        var lower = normalizedBody.ToLowerInvariant();
+
+        foreach (var signal in RejectSignals)
+        {
+            if (lower.Contains(signal, StringComparison.Ordinal))
+                return $"reject:{signal}";
+        }
+
+        if (!HasDebitSignal(lower))
+            return "no_debit_verb";
+
+        if (IsCreditOnlyAlert(lower))
+        {
+            return "credited_alert";
+        }
+
+        var amount = ExtractAmount(normalizedBody);
+        if (!amount.HasValue || amount.Value <= 0)
+            return "no_amount";
+
+        return "ok";
+    }
+
     public SmsTransactionDraft? TryParseDebitSms(
         string sender,
         string body,
@@ -87,7 +153,7 @@ public partial class BankSmsParser : IBankSmsParser
         if (string.IsNullOrWhiteSpace(body))
             return null;
 
-        var normalizedBody = WhitespaceRegex().Replace(body.Trim(), " ");
+        var normalizedBody = NormalizeSmsBody(body);
         var lower = normalizedBody.ToLowerInvariant();
 
         // Reject OTPs, spam, failed transactions, and pure credit notifications
@@ -98,15 +164,11 @@ public partial class BankSmsParser : IBankSmsParser
         }
 
         // Handle "credited" carefully: reject if it's a credit alert without a primary debit verb
-        bool hasDebitVerb = DebitSignals.Any(d => ContainsWordOrPhrase(lower, d));
-        if (!hasDebitVerb)
+        if (!HasDebitSignal(lower))
             return null;
 
         // Avoid balance-only or credit alerts that mention "debited" only in a disclaimer, e.g. "credited ... if not debited"
-        if (lower.Contains("credited", StringComparison.Ordinal) &&
-            !lower.Contains("debited", StringComparison.Ordinal) &&
-            !lower.Contains("spent", StringComparison.Ordinal) &&
-            !lower.Contains("deducted", StringComparison.Ordinal))
+        if (IsCreditOnlyAlert(lower))
         {
             return null;
         }
@@ -163,6 +225,8 @@ public partial class BankSmsParser : IBankSmsParser
     {
         var match = CurrencyAmountRegex().Match(body);
         if (!match.Success)
+            match = SuffixCurrencyAmountRegex().Match(body);
+        if (!match.Success)
             match = ContextualAmountRegex().Match(body);
 
         if (!match.Success)
@@ -172,6 +236,26 @@ public partial class BankSmsParser : IBankSmsParser
         return decimal.TryParse(raw, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount)
             ? amount
             : null;
+    }
+
+    private static bool HasDebitSignal(string lower)
+    {
+        return DebitSignals.Any(d => ContainsWordOrPhrase(lower, d)) ||
+               ExtraDebitVerbRegex().IsMatch(lower);
+    }
+
+    private static bool IsCreditOnlyAlert(string lower)
+    {
+        if (!lower.Contains("credited", StringComparison.Ordinal) &&
+            !lower.Contains("received from", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return !lower.Contains("debited", StringComparison.Ordinal) &&
+               !lower.Contains("debitted", StringComparison.Ordinal) &&
+               !lower.Contains("spent", StringComparison.Ordinal) &&
+               !lower.Contains("deducted", StringComparison.Ordinal);
     }
 
     private static PaymentMethod DetectPaymentMethod(string lower)
@@ -218,7 +302,11 @@ public partial class BankSmsParser : IBankSmsParser
     private static string? ExtractReference(string body)
     {
         var match = ReferenceRegex().Match(body);
-        return match.Success ? match.Groups[1].Value.Trim() : null;
+        if (!match.Success)
+            return null;
+
+        var raw = match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
+        return string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
     }
 
     private static string? ExtractInstrument(string body)

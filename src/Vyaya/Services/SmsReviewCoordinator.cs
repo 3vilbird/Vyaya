@@ -26,6 +26,10 @@ public class SmsReviewCoordinator
 
     public Task<int> GetPendingCountAsync() => _draftRepository.GetPendingCountAsync();
 
+    public Task<int> GetDismissedCountAsync() => _draftRepository.GetDismissedCountAsync();
+
+    public Task<int> RestoreDismissedDraftsAsync() => _draftRepository.RestoreDismissedAsync();
+
     public Task<int> SaveParsedDraftsAsync(IEnumerable<SmsTransactionDraft> drafts) =>
         _draftRepository.InsertNewDraftsAsync(drafts);
 

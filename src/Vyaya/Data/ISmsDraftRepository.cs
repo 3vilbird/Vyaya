@@ -6,6 +6,8 @@ public interface ISmsDraftRepository
 {
     Task<List<SmsTransactionDraft>> GetPendingAsync();
     Task<int> GetPendingCountAsync();
+    Task<int> GetDismissedCountAsync();
+    Task<int> RestoreDismissedAsync();
     Task<SmsTransactionDraft?> GetByFingerprintAsync(string fingerprint);
     Task<bool> ExistsByFingerprintAsync(string fingerprint);
     Task<int> InsertAsync(SmsTransactionDraft draft);
