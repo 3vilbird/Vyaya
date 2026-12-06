@@ -30,6 +30,7 @@ public class PostNotificationsPermission : Permissions.BasePlatformPermission
 public class AndroidSmsReaderService : ISmsReaderService
 {
     public const string AutoCapturePrefKey = "SmsAutoCaptureEnabled";
+    public const string AutoScanOnOpenPrefKey = "SmsAutoScanOnOpenEnabled";
     private const string NotificationPromptedPrefKey = "SmsNotificationPermissionPrompted";
 
     private readonly SmsReviewCoordinator _coordinator;
@@ -39,6 +40,7 @@ public class AndroidSmsReaderService : ISmsReaderService
     private SmsInboxContentObserver? _inboxObserver;
     private CancellationTokenSource? _observerDebounceCts;
     private DateTime _lastAutoSyncUtc = DateTime.MinValue;
+    private DateTime _lastLiveBroadcastUtc = DateTime.MinValue;
 
     public event EventHandler? DraftsChanged;
 
@@ -57,6 +59,19 @@ public class AndroidSmsReaderService : ISmsReaderService
             else
             {
                 UnregisterInboxObserver();
+            }
+        }
+    }
+
+    public bool IsAutoScanOnOpenEnabled
+    {
+        get => Preferences.Default.Get(AutoScanOnOpenPrefKey, true);
+        set
+        {
+            Preferences.Default.Set(AutoScanOnOpenPrefKey, value);
+            if (value)
+            {
+                _ = SyncAutoCaptureAsync();
             }
         }
     }
@@ -110,16 +125,22 @@ public class AndroidSmsReaderService : ISmsReaderService
     {
         try
         {
-            if (await HasPermissionAsync() && IsAutoCaptureEnabled)
+            if (await HasPermissionAsync())
             {
-                EnsureInboxObserverRegistered();
-
-                var now = DateTime.UtcNow;
-                if ((now - _lastAutoSyncUtc).TotalSeconds >= 2)
+                if (IsAutoCaptureEnabled)
                 {
-                    _lastAutoSyncUtc = now;
-                    await ScanInboxInternalAsync(daysBack: 7);
-                    return;
+                    EnsureInboxObserverRegistered();
+                }
+
+                if (IsAutoScanOnOpenEnabled)
+                {
+                    var now = DateTime.UtcNow;
+                    if ((now - _lastAutoSyncUtc).TotalSeconds >= 2)
+                    {
+                        _lastAutoSyncUtc = now;
+                        await ScanInboxInternalAsync(daysBack: 7);
+                        return;
+                    }
                 }
             }
 
@@ -175,23 +196,41 @@ public class AndroidSmsReaderService : ISmsReaderService
                 if (cursor == null)
                     return (0, drafts);
 
-                int addrIdx = cursor.GetColumnIndex("address");
-                int bodyIdx = cursor.GetColumnIndex("body");
-                int dateIdx = cursor.GetColumnIndex("date");
-
-                while (cursor.MoveToNext())
+                try
                 {
-                    scanned++;
-                    string sender = addrIdx >= 0 ? (cursor.GetString(addrIdx) ?? string.Empty) : string.Empty;
-                    string body = bodyIdx >= 0 ? (cursor.GetString(bodyIdx) ?? string.Empty) : string.Empty;
-                    long millis = dateIdx >= 0 ? cursor.GetLong(dateIdx) : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    int addrIdx = cursor.GetColumnIndex("address");
+                    int bodyIdx = cursor.GetColumnIndex("body");
+                    int dateIdx = cursor.GetColumnIndex("date");
 
-                    var receivedUtc = DateTimeOffset.FromUnixTimeMilliseconds(millis).UtcDateTime;
-                    var draft = _parser.TryParseDebitSms(sender, body, receivedUtc, categoryMeta);
-                    if (draft != null)
+                    var reasonCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+                    while (cursor.MoveToNext())
                     {
-                        drafts.Add(draft);
+                        scanned++;
+                        string sender = addrIdx >= 0 ? (cursor.GetString(addrIdx) ?? string.Empty) : string.Empty;
+                        string body = bodyIdx >= 0 ? (cursor.GetString(bodyIdx) ?? string.Empty) : string.Empty;
+                        long millis = dateIdx >= 0 ? cursor.GetLong(dateIdx) : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+                        var receivedUtc = DateTimeOffset.FromUnixTimeMilliseconds(millis).UtcDateTime;
+                        var draft = _parser.TryParseDebitSms(sender, body, receivedUtc, categoryMeta);
+                        if (draft != null)
+                        {
+                            drafts.Add(draft);
+                        }
+                        else if (_parser is BankSmsParser diagParser)
+                        {
+                            var reason = diagParser.DiagnoseRejectionReason(body);
+                            reasonCounts[reason] = reasonCounts.GetValueOrDefault(reason) + 1;
+                        }
                     }
+
+                    if (reasonCounts.Count > 0)
+                    {
+                        global::Android.Util.Log.Info("VyayaSms", "Skipped reasons: " + string.Join(", ", reasonCounts.Select(kv => $"{kv.Key}={kv.Value}")));
+                    }
+                }
+                finally
+                {
+                    cursor.Close();
                 }
 
                 return (scanned, drafts);
@@ -201,7 +240,10 @@ public class AndroidSmsReaderService : ISmsReaderService
                 ? await _coordinator.SaveParsedDraftsAsync(parsedDrafts)
                 : 0;
 
-            await SyncBadgeAfterMutationAsync();
+            var pending = await _coordinator.GetPendingDraftsAsync();
+            SmsBadgeNotificationManager.SyncBadge(Platform.AppContext, pending.Count, pending.FirstOrDefault());
+            global::Android.Util.Log.Info("VyayaSms", $"ScanInboxInternal(days={daysBack}): scanned={scannedCount}, parsed={parsedDrafts.Count}, added={added}, pending={pending.Count}");
+
             if (added > 0)
             {
                 NotifyDraftsUpdated();
@@ -225,6 +267,18 @@ public class AndroidSmsReaderService : ISmsReaderService
 
     public Task<int> GetPendingCountAsync() =>
         _coordinator.GetPendingCountAsync();
+
+    public Task<int> GetDismissedCountAsync() =>
+        _coordinator.GetDismissedCountAsync();
+
+    public async Task<int> RestoreDismissedDraftsAsync()
+    {
+        int restored = await _coordinator.RestoreDismissedDraftsAsync();
+        await SyncBadgeAfterMutationAsync();
+        if (restored > 0)
+            NotifyDraftsUpdated();
+        return restored;
+    }
 
     public async Task<Expense> ApproveDraftAsync(SmsTransactionDraft draft)
     {
@@ -290,6 +344,11 @@ public class AndroidSmsReaderService : ISmsReaderService
         return Task.CompletedTask;
     }
 
+    public void MarkLiveBroadcastCaptured()
+    {
+        _lastLiveBroadcastUtc = DateTime.UtcNow;
+    }
+
     public void NotifyDraftsUpdated()
     {
         DraftsChanged?.Invoke(this, EventArgs.Empty);
@@ -315,14 +374,14 @@ public class AndroidSmsReaderService : ISmsReaderService
                 return;
 
             var resolver = Platform.AppContext.ContentResolver;
-            var inboxUri = Telephony.Sms.Inbox.ContentUri;
-            if (resolver == null || inboxUri == null)
+            var observeUri = Telephony.Sms.ContentUri ?? Telephony.Sms.Inbox.ContentUri;
+            if (resolver == null || observeUri == null)
                 return;
 
             var handler = new Handler(Looper.MainLooper!);
             _inboxObserver = new SmsInboxContentObserver(handler, OnInboxContentChanged);
-            resolver.RegisterContentObserver(inboxUri, true, _inboxObserver);
-            global::Android.Util.Log.Info("VyayaSms", "Registered SMS inbox ContentObserver.");
+            resolver.RegisterContentObserver(observeUri, true, _inboxObserver);
+            global::Android.Util.Log.Info("VyayaSms", "Registered SMS ContentObserver.");
         }
         catch (Exception ex)
         {
@@ -358,8 +417,15 @@ public class AndroidSmsReaderService : ISmsReaderService
         {
             try
             {
-                await Task.Delay(600, cts.Token);
-                if (!cts.IsCancellationRequested && await HasPermissionAsync())
+                await Task.Delay(900, cts.Token);
+                if (cts.IsCancellationRequested)
+                    return;
+
+                // Skip redundant inbox query if SmsBroadcastReceiver just captured the live PDU seconds ago
+                if ((DateTime.UtcNow - _lastLiveBroadcastUtc).TotalSeconds < 6)
+                    return;
+
+                if (await HasPermissionAsync())
                 {
                     await ScanInboxInternalAsync(daysBack: 2);
                 }

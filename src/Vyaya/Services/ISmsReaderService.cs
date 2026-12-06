@@ -17,6 +17,8 @@ public interface ISmsReaderService
 
     bool IsAutoCaptureEnabled { get; set; }
 
+    bool IsAutoScanOnOpenEnabled { get; set; }
+
     bool IsBackgroundSetupRecommended { get; }
 
     Task<bool> HasPermissionAsync();
@@ -31,6 +33,10 @@ public interface ISmsReaderService
 
     Task<int> GetPendingCountAsync();
 
+    Task<int> GetDismissedCountAsync();
+
+    Task<int> RestoreDismissedDraftsAsync();
+
     Task<Expense> ApproveDraftAsync(SmsTransactionDraft draft);
 
     Task DismissDraftAsync(SmsTransactionDraft draft);
@@ -38,6 +44,8 @@ public interface ISmsReaderService
     Task OpenAutostartSettingsAsync();
 
     Task OpenNotificationBadgeSettingsAsync();
+
+    void MarkLiveBroadcastCaptured();
 
     void NotifyDraftsUpdated();
 }

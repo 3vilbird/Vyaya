@@ -58,20 +58,39 @@
                         StrokeShape="RoundRectangle 18"
                         BackgroundColor="{StaticResource CardBackground}"
                         Padding="16,12">
-                    <VerticalStackLayout Spacing="8">
+                    <VerticalStackLayout Spacing="10">
                         <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
                             <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                                <Label Text="Auto-Capture Incoming Bank SMS"
+                                <Label Text="Auto-Capture Live Bank SMS"
                                        FontSize="14"
                                        FontFamily="OpenSansSemibold"
                                        TextColor="{StaticResource TextPrimary}"/>
-                                <Label Text="Detects money deductions locally for your review"
+                                <Label Text="Detects new incoming deduction alerts automatically"
                                        FontSize="11"
                                        TextColor="{StaticResource TextSecondary}"/>
                             </VerticalStackLayout>
 
                             <Switch Grid.Column="1"
                                     IsToggled="{Binding IsAutoCaptureEnabled}"
+                                    OnColor="{StaticResource IosGreen}"
+                                    VerticalOptions="Center"/>
+                        </Grid>
+
+                        <BoxView HeightRequest="1" Color="{StaticResource CardBorder}"/>
+
+                        <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                <Label Text="Auto-Scan Inbox on App Open"
+                                       FontSize="14"
+                                       FontFamily="OpenSansSemibold"
+                                       TextColor="{StaticResource TextPrimary}"/>
+                                <Label Text="Catches missed SMS (last 7 days) when opening Vyaya"
+                                       FontSize="11"
+                                       TextColor="{StaticResource TextSecondary}"/>
+                            </VerticalStackLayout>
+
+                            <Switch Grid.Column="1"
+                                    IsToggled="{Binding IsAutoScanOnOpenEnabled}"
                                     OnColor="{StaticResource IosGreen}"
                                     VerticalOptions="Center"/>
                         </Grid>
@@ -202,6 +221,18 @@
                                 HorizontalOptions="Center"
                                 IsEnabled="{Binding IsScanning, Converter={StaticResource InvertedBoolConverter}}"
                                 Command="{Binding ScanSmsCommand}"/>
+
+                        <Button Text="{Binding DismissedCount, StringFormat='Show Previously Dismissed ({0})'}"
+                                IsVisible="{Binding DismissedCount, Converter={StaticResource CountToVisibilityConverter}}"
+                                BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                TextColor="{StaticResource IosOrange}"
+                                FontFamily="OpenSansSemibold"
+                                FontSize="12"
+                                HeightRequest="38"
+                                CornerRadius="12"
+                                Padding="16,0"
+                                HorizontalOptions="Center"
+                                Command="{Binding RestoreDismissedCommand}"/>
                     </VerticalStackLayout>
                 </Border>
 

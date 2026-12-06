@@ -14,6 +14,8 @@ public class DefaultSmsReaderService : ISmsReaderService
 
     public bool IsAutoCaptureEnabled { get; set; }
 
+    public bool IsAutoScanOnOpenEnabled { get; set; } = true;
+
     public bool IsBackgroundSetupRecommended => false;
 
     public DefaultSmsReaderService(SmsReviewCoordinator coordinator)
@@ -36,6 +38,17 @@ public class DefaultSmsReaderService : ISmsReaderService
     public Task<int> GetPendingCountAsync() =>
         _coordinator.GetPendingCountAsync();
 
+    public Task<int> GetDismissedCountAsync() =>
+        _coordinator.GetDismissedCountAsync();
+
+    public async Task<int> RestoreDismissedDraftsAsync()
+    {
+        int restored = await _coordinator.RestoreDismissedDraftsAsync();
+        if (restored > 0)
+            NotifyDraftsUpdated();
+        return restored;
+    }
+
     public async Task<Expense> ApproveDraftAsync(SmsTransactionDraft draft)
     {
         var expense = await _coordinator.ApproveDraftAsync(draft);
@@ -52,6 +65,8 @@ public class DefaultSmsReaderService : ISmsReaderService
     public Task OpenAutostartSettingsAsync() => Task.CompletedTask;
 
     public Task OpenNotificationBadgeSettingsAsync() => Task.CompletedTask;
+
+    public void MarkLiveBroadcastCaptured() { }
 
     public void NotifyDraftsUpdated()
     {

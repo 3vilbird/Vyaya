@@ -73,6 +73,7 @@ public class MockSmsReaderService : ISmsReaderService
     public event EventHandler? DraftsChanged;
     public bool IsSupported => true;
     public bool IsAutoCaptureEnabled { get; set; }
+    public bool IsAutoScanOnOpenEnabled { get; set; } = true;
     public bool IsBackgroundSetupRecommended => false;
     public int PendingCount { get; set; }
 
@@ -82,10 +83,13 @@ public class MockSmsReaderService : ISmsReaderService
     public Task SyncAutoCaptureAsync() => Task.CompletedTask;
     public Task<List<SmsTransactionDraft>> GetPendingDraftsAsync() => Task.FromResult(new List<SmsTransactionDraft>());
     public Task<int> GetPendingCountAsync() => Task.FromResult(PendingCount);
+    public Task<int> GetDismissedCountAsync() => Task.FromResult(0);
+    public Task<int> RestoreDismissedDraftsAsync() => Task.FromResult(0);
     public Task<Expense> ApproveDraftAsync(SmsTransactionDraft draft) => Task.FromResult(new Expense());
     public Task DismissDraftAsync(SmsTransactionDraft draft) => Task.CompletedTask;
     public Task OpenAutostartSettingsAsync() => Task.CompletedTask;
     public Task OpenNotificationBadgeSettingsAsync() => Task.CompletedTask;
+    public void MarkLiveBroadcastCaptured() { }
     public void NotifyDraftsUpdated() => DraftsChanged?.Invoke(this, EventArgs.Empty);
 }
 

@@ -11,6 +11,7 @@ public partial class SmsReviewViewModel : BaseViewModel
 {
     private readonly ISmsReaderService _smsReaderService;
     private readonly ICategoryService _categoryService;
+    private readonly SemaphoreSlim _refreshLock = new(1, 1);
 
     private List<Category> _allCategories = new();
 
@@ -19,6 +20,9 @@ public partial class SmsReviewViewModel : BaseViewModel
 
     [ObservableProperty]
     private bool _isAutoCaptureEnabled;
+
+    [ObservableProperty]
+    private bool _isAutoScanOnOpenEnabled;
 
     [ObservableProperty]
     private string _statusBannerText = string.Empty;
@@ -61,6 +65,9 @@ public partial class SmsReviewViewModel : BaseViewModel
     [ObservableProperty]
     private bool _showBackgroundSetupHelper;
 
+    [ObservableProperty]
+    private int _dismissedCount;
+
     public ObservableCollection<SmsTransactionDraft> PendingDrafts { get; } = new();
     public ObservableCollection<Category> FilteredCategories { get; } = new();
     public List<PaymentMethod> AvailablePaymentMethods { get; } = Enum.GetValues<PaymentMethod>().ToList();
@@ -72,6 +79,7 @@ public partial class SmsReviewViewModel : BaseViewModel
         Title = "SMS Expense Review";
 
         _isAutoCaptureEnabled = _smsReaderService.IsAutoCaptureEnabled;
+        _isAutoScanOnOpenEnabled = _smsReaderService.IsAutoScanOnOpenEnabled;
         _smsReaderService.DraftsChanged += OnDraftsChanged;
         UpdateBackgroundHelperVisibility();
     }
@@ -93,6 +101,23 @@ public partial class SmsReviewViewModel : BaseViewModel
 
         _smsReaderService.IsAutoCaptureEnabled = value;
         UpdateBackgroundHelperVisibility();
+    }
+
+    async partial void OnIsAutoScanOnOpenEnabledChanged(bool value)
+    {
+        if (value && _smsReaderService.IsSupported)
+        {
+            bool granted = await EnsureSmsPermissionWithDisclosureAsync();
+            if (!granted)
+            {
+                _isAutoScanOnOpenEnabled = false;
+                OnPropertyChanged(nameof(IsAutoScanOnOpenEnabled));
+                _smsReaderService.IsAutoScanOnOpenEnabled = false;
+                return;
+            }
+        }
+
+        _smsReaderService.IsAutoScanOnOpenEnabled = value;
     }
 
     partial void OnCategorySearchQueryChanged(string value)
@@ -117,12 +142,7 @@ public partial class SmsReviewViewModel : BaseViewModel
                 FilterCategories();
             }
 
-            var drafts = await _smsReaderService.GetPendingDraftsAsync();
-            PendingDrafts.Clear();
-            foreach (var draft in drafts)
-            {
-                PendingDrafts.Add(draft);
-            }
+            await RefreshPendingListAsync();
         }
         catch (Exception ex)
         {
@@ -166,6 +186,10 @@ public partial class SmsReviewViewModel : BaseViewModel
             if (summary.NewDraftsAdded > 0)
             {
                 ShowStatus($"Scanned {summary.TotalMessagesScanned} SMS — added {summary.NewDraftsAdded} new bank deduction(s) for review.");
+            }
+            else if (DismissedCount > 0)
+            {
+                ShowStatus($"Scanned {summary.TotalMessagesScanned} SMS — 0 new alerts ({DismissedCount} previously dismissed).");
             }
             else
             {
@@ -331,12 +355,33 @@ public partial class SmsReviewViewModel : BaseViewModel
 
     private async Task RefreshPendingListAsync()
     {
-        var drafts = await _smsReaderService.GetPendingDraftsAsync();
-        PendingDrafts.Clear();
-        foreach (var draft in drafts)
+        await _refreshLock.WaitAsync();
+        try
         {
-            PendingDrafts.Add(draft);
+            var drafts = await _smsReaderService.GetPendingDraftsAsync();
+            PendingDrafts.Clear();
+            foreach (var draft in drafts)
+            {
+                PendingDrafts.Add(draft);
+            }
+
+            DismissedCount = await _smsReaderService.GetDismissedCountAsync();
         }
+        finally
+        {
+            _refreshLock.Release();
+        }
+    }
+
+    [RelayCommand]
+    public async Task RestoreDismissedAsync()
+    {
+        ClearError();
+        int restored = await _smsReaderService.RestoreDismissedDraftsAsync();
+        await RefreshPendingListAsync();
+        ShowStatus(restored > 0
+            ? $"Restored {restored} dismissed SMS deduction(s) back to review."
+            : "No dismissed SMS alerts to restore.");
     }
 
     private void FilterCategories()
