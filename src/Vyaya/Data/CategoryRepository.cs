@@ -57,12 +57,28 @@ public class CategoryRepository : ICategoryRepository
     public async Task<int> InsertAsync(Category category)
     {
         await _database.InitializeAsync();
-        return await _database.Connection.InsertAsync(category);
+        await _database.WriteLock.WaitAsync();
+        try
+        {
+            return await _database.Connection.InsertAsync(category);
+        }
+        finally
+        {
+            _database.WriteLock.Release();
+        }
     }
 
     public async Task<int> UpdateAsync(Category category)
     {
         await _database.InitializeAsync();
-        return await _database.Connection.UpdateAsync(category);
+        await _database.WriteLock.WaitAsync();
+        try
+        {
+            return await _database.Connection.UpdateAsync(category);
+        }
+        finally
+        {
+            _database.WriteLock.Release();
+        }
     }
 }

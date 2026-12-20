@@ -78,19 +78,43 @@ public class ExpenseRepository : IExpenseRepository
     public async Task<int> InsertAsync(Expense expense)
     {
         await _database.InitializeAsync();
-        return await _database.Connection.InsertAsync(expense);
+        await _database.WriteLock.WaitAsync();
+        try
+        {
+            return await _database.Connection.InsertAsync(expense);
+        }
+        finally
+        {
+            _database.WriteLock.Release();
+        }
     }
 
     public async Task<int> UpdateAsync(Expense expense)
     {
         await _database.InitializeAsync();
-        return await _database.Connection.UpdateAsync(expense);
+        await _database.WriteLock.WaitAsync();
+        try
+        {
+            return await _database.Connection.UpdateAsync(expense);
+        }
+        finally
+        {
+            _database.WriteLock.Release();
+        }
     }
 
     public async Task<int> DeleteAsync(Guid id)
     {
         await _database.InitializeAsync();
-        return await _database.Connection.DeleteAsync<Expense>(id);
+        await _database.WriteLock.WaitAsync();
+        try
+        {
+            return await _database.Connection.DeleteAsync<Expense>(id);
+        }
+        finally
+        {
+            _database.WriteLock.Release();
+        }
     }
 
     public async Task<List<Expense>> SearchAsync(string? query, string? category = null, PaymentMethod? method = null, ExpenseStatus? status = null)
@@ -141,13 +165,29 @@ public class ExpenseRepository : IExpenseRepository
     public async Task<int> ClearAllAsync()
     {
         await _database.InitializeAsync();
-        return await _database.Connection.DeleteAllAsync<Expense>();
+        await _database.WriteLock.WaitAsync();
+        try
+        {
+            return await _database.Connection.DeleteAllAsync<Expense>();
+        }
+        finally
+        {
+            _database.WriteLock.Release();
+        }
     }
 
     public async Task<int> InsertAllAsync(IEnumerable<Expense> expenses)
     {
         await _database.InitializeAsync();
-        return await _database.Connection.InsertAllAsync(expenses);
+        await _database.WriteLock.WaitAsync();
+        try
+        {
+            return await _database.Connection.InsertAllAsync(expenses);
+        }
+        finally
+        {
+            _database.WriteLock.Release();
+        }
     }
 
     public async Task<Expense?> GetByPaymentReferenceAsync(string paymentReference)

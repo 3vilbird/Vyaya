@@ -37,6 +37,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<ICsvImportService, CsvImportService>();
         builder.Services.AddSingleton<IBankSmsParser, BankSmsParser>();
         builder.Services.AddSingleton<SmsReviewCoordinator>();
+        builder.Services.AddSingleton<ILocalWebServerService, LocalWebServerService>();
 
 #if ANDROID
         builder.Services.AddSingleton<IAppUpdateService, Platforms.Android.PlayStoreAppUpdateService>();

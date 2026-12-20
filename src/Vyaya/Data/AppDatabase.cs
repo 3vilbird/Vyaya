@@ -24,6 +24,7 @@ public class AppDatabase
     }
 
     public SQLiteAsyncConnection Connection => _database;
+    public SemaphoreSlim WriteLock { get; } = new(1, 1);
 
     public async Task InitializeAsync()
     {
@@ -35,6 +36,16 @@ public class AppDatabase
         {
             if (_isInitialized)
                 return;
+
+            await _database.ExecuteScalarAsync<int>("PRAGMA busy_timeout = 5000;");
+            try
+            {
+                await _database.ExecuteScalarAsync<string>("PRAGMA journal_mode = WAL;");
+            }
+            catch
+            {
+                // Keep default journal mode if WAL is unavailable on the underlying filesystem.
+            }
 
             await _database.CreateTableAsync<Expense>();
             await _database.CreateTableAsync<Category>();

@@ -71,12 +71,14 @@ public partial class MonthlySummaryViewModel : BaseViewModel
         IExpenseReportService reportService,
         IExpenseService expenseService,
         IExportService exportService,
-        ISmsReaderService smsReaderService)
+        ISmsReaderService smsReaderService,
+        ILocalWebServerService localWebServerService)
     {
         _reportService = reportService;
         _expenseService = expenseService;
         _exportService = exportService;
         _smsBadgeWatcher = new SmsPendingBadgeWatcher(smsReaderService, count => PendingSmsCount = count);
+        localWebServerService.DataChanged += OnWebServerDataChanged;
         Title = "Analytics";
 
         var now = DateTime.Now;
@@ -84,6 +86,21 @@ public partial class MonthlySummaryViewModel : BaseViewModel
         SelectedMonth = now.Month;
 
         RefreshBasisOptions();
+    }
+
+    private void OnWebServerDataChanged(object? sender, EventArgs e)
+    {
+        try
+        {
+            if (MainThread.IsMainThread)
+                _ = LoadSummaryAsync();
+            else
+                MainThread.BeginInvokeOnMainThread(() => _ = LoadSummaryAsync());
+        }
+        catch
+        {
+            _ = LoadSummaryAsync();
+        }
     }
 
     partial void OnSelectedChartBasisChanged(string value)

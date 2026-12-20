@@ -61,7 +61,8 @@ public partial class HomeViewModel : BaseViewModel
         IExpenseService expenseService,
         IExpenseReportService reportService,
         IAppUpdateService appUpdateService,
-        ISmsReaderService smsReaderService)
+        ISmsReaderService smsReaderService,
+        ILocalWebServerService localWebServerService)
     {
         _expenseService = expenseService;
         _reportService = reportService;
@@ -69,8 +70,14 @@ public partial class HomeViewModel : BaseViewModel
         Title = "Vyaya";
 
         _appUpdateService.StatusChanged += OnAppUpdateStatusChanged;
+        localWebServerService.DataChanged += OnWebServerDataChanged;
         _smsBadgeWatcher = new SmsPendingBadgeWatcher(smsReaderService, UpdatePendingSmsState);
         ApplyUpdateStatus(_appUpdateService.CurrentStatus);
+    }
+
+    private void OnWebServerDataChanged(object? sender, EventArgs e)
+    {
+        RunOnMainThread(() => _ = LoadDataAsync());
     }
 
     [RelayCommand]

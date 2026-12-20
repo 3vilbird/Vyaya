@@ -57,12 +57,29 @@ public partial class ExpensesViewModel : BaseViewModel
     public ExpensesViewModel(
         IExpenseService expenseService,
         ICategoryService categoryService,
-        ISmsReaderService smsReaderService)
+        ISmsReaderService smsReaderService,
+        ILocalWebServerService localWebServerService)
     {
         _expenseService = expenseService;
         _categoryService = categoryService;
         _smsBadgeWatcher = new SmsPendingBadgeWatcher(smsReaderService, count => PendingSmsCount = count);
+        localWebServerService.DataChanged += OnWebServerDataChanged;
         Title = "Expense History";
+    }
+
+    private void OnWebServerDataChanged(object? sender, EventArgs e)
+    {
+        try
+        {
+            if (MainThread.IsMainThread)
+                _ = LoadExpensesAsync();
+            else
+                MainThread.BeginInvokeOnMainThread(() => _ = LoadExpensesAsync());
+        }
+        catch
+        {
+            _ = LoadExpensesAsync();
+        }
     }
 
     [RelayCommand]

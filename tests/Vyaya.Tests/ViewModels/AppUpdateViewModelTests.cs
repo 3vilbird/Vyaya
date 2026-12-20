@@ -93,6 +93,38 @@ public class MockSmsReaderService : ISmsReaderService
     public void NotifyDraftsUpdated() => DraftsChanged?.Invoke(this, EventArgs.Empty);
 }
 
+public class MockLocalWebServerService : ILocalWebServerService
+{
+    public event EventHandler<LocalWebServerStatus>? StatusChanged;
+    public event EventHandler? DataChanged;
+    public LocalWebServerStatus CurrentStatus { get; private set; } = new();
+    public bool IsRunning => CurrentStatus.IsRunning;
+
+    public void NotifyDataChanged() => DataChanged?.Invoke(this, EventArgs.Empty);
+
+    public Task<LocalWebServerStatus> StartAsync(int port = 8080)
+    {
+        CurrentStatus = new LocalWebServerStatus
+        {
+            State = LocalWebServerState.Running,
+            IpAddress = "192.168.1.10",
+            Port = port,
+            Url = $"http://192.168.1.10:{port}",
+            PinCode = "123456",
+            Message = $"Running at http://192.168.1.10:{port}"
+        };
+        StatusChanged?.Invoke(this, CurrentStatus);
+        return Task.FromResult(CurrentStatus);
+    }
+
+    public Task StopAsync()
+    {
+        CurrentStatus = new LocalWebServerStatus();
+        StatusChanged?.Invoke(this, CurrentStatus);
+        return Task.CompletedTask;
+    }
+}
+
 public class AppUpdateViewModelTests
 {
     [Fact]
@@ -105,7 +137,7 @@ public class AppUpdateViewModelTests
         var updateService = new MockAppUpdateService();
         var smsService = new MockSmsReaderService();
 
-        var vm = new HomeViewModel(expenseService, reportService, updateService, smsService);
+        var vm = new HomeViewModel(expenseService, reportService, updateService, smsService, new MockLocalWebServerService());
         Assert.False(vm.HasUpdateBanner);
 
         updateService.EmitStatus(new AppUpdateInfoResult
@@ -129,7 +161,7 @@ public class AppUpdateViewModelTests
         var expenseRepo = new MockExpenseRepository();
         var catRepo = new MockCategoryRepository();
         var updateService = new MockAppUpdateService();
-        var vm = new HomeViewModel(new ExpenseService(expenseRepo), new ExpenseReportService(expenseRepo, catRepo), updateService, new MockSmsReaderService());
+        var vm = new HomeViewModel(new ExpenseService(expenseRepo), new ExpenseReportService(expenseRepo, catRepo), updateService, new MockSmsReaderService(), new MockLocalWebServerService());
 
         updateService.EmitStatus(new AppUpdateInfoResult
         {
@@ -160,7 +192,7 @@ public class AppUpdateViewModelTests
     {
         var expenseRepo = new MockExpenseRepository();
         var updateService = new MockAppUpdateService();
-        var vm = new SettingsViewModel(new ExpenseService(expenseRepo), expenseRepo, new MockExportService(), updateService, new MockSmsReaderService());
+        var vm = new SettingsViewModel(new ExpenseService(expenseRepo), expenseRepo, new MockExportService(), updateService, new MockSmsReaderService(), new MockLocalWebServerService());
 
         updateService.NextCheckResult = new AppUpdateInfoResult
         {
@@ -213,10 +245,11 @@ public class AppUpdateViewModelTests
         var reportService = new ExpenseReportService(expenseRepo, catRepo);
         var smsService = new MockSmsReaderService { PendingCount = 2 };
 
-        var homeVm = new HomeViewModel(expenseService, reportService, new MockAppUpdateService(), smsService);
-        var expensesVm = new ExpensesViewModel(expenseService, categoryService, smsService);
-        var analyticsVm = new MonthlySummaryViewModel(reportService, expenseService, new MockExportService(), smsService);
-        var settingsVm = new SettingsViewModel(expenseService, expenseRepo, new MockExportService(), new MockAppUpdateService(), smsService);
+        var webServerService = new MockLocalWebServerService();
+        var homeVm = new HomeViewModel(expenseService, reportService, new MockAppUpdateService(), smsService, webServerService);
+        var expensesVm = new ExpensesViewModel(expenseService, categoryService, smsService, webServerService);
+        var analyticsVm = new MonthlySummaryViewModel(reportService, expenseService, new MockExportService(), smsService, webServerService);
+        var settingsVm = new SettingsViewModel(expenseService, expenseRepo, new MockExportService(), new MockAppUpdateService(), smsService, webServerService);
 
         await homeVm.LoadDataAsync();
         await expensesVm.LoadExpensesAsync();

@@ -14,6 +14,24 @@ public partial class SettingsViewModel : BaseViewModel
     private readonly IExportService _exportService;
     private readonly IAppUpdateService _appUpdateService;
     private readonly SmsPendingBadgeWatcher _smsBadgeWatcher;
+    private readonly ILocalWebServerService _localWebServerService;
+    [ObservableProperty]
+    private bool _isWebServerRunning;
+
+    [ObservableProperty]
+    private bool _isWebServerBusy;
+
+    [ObservableProperty]
+    private string _webServerStatusText = "Off — only reachable when started on your Wi-Fi.";
+
+    [ObservableProperty]
+    private string _webServerUrl = string.Empty;
+
+    [ObservableProperty]
+    private string _webServerPin = string.Empty;
+
+    [ObservableProperty]
+    private string _webServerButtonText = "Start Web Server";
 
     [ObservableProperty]
     private int _totalExpensesCount;
@@ -52,18 +70,23 @@ public partial class SettingsViewModel : BaseViewModel
         IExpenseRepository expenseRepository,
         IExportService exportService,
         IAppUpdateService appUpdateService,
-        ISmsReaderService smsReaderService)
+        ISmsReaderService smsReaderService,
+        ILocalWebServerService localWebServerService)
     {
         _expenseService = expenseService;
         _expenseRepository = expenseRepository;
         _exportService = exportService;
         _appUpdateService = appUpdateService;
+        _localWebServerService = localWebServerService;
         _smsBadgeWatcher = new SmsPendingBadgeWatcher(smsReaderService, count => PendingSmsReviewCount = count);
         Title = "Settings & Export";
 
         _appUpdateService.StatusChanged += OnAppUpdateStatusChanged;
+        _localWebServerService.StatusChanged += OnWebServerStatusChanged;
+        _localWebServerService.DataChanged += OnWebServerDataChanged;
         LoadAppVersionInfo();
         ApplyUpdateStatus(_appUpdateService.CurrentStatus);
+        ApplyWebServerStatus(_localWebServerService.CurrentStatus);
     }
 
     private void LoadAppVersionInfo()
@@ -227,6 +250,92 @@ public partial class SettingsViewModel : BaseViewModel
     {
         await _appUpdateService.SimulateUpdateAvailableAsync();
         UpdateStatusText = "Simulated update ready! Tap 'Update Now' below or check the Home tab banner.";
+    }
+
+    [RelayCommand]
+    public async Task ToggleWebServerAsync()
+    {
+        if (IsWebServerBusy)
+            return;
+
+        IsWebServerBusy = true;
+        try
+        {
+            if (_localWebServerService.IsRunning)
+            {
+                await _localWebServerService.StopAsync();
+            }
+            else
+            {
+                var status = await _localWebServerService.StartAsync(port: 8080);
+                ApplyWebServerStatus(status);
+            }
+        }
+        finally
+        {
+            IsWebServerBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    public async Task CopyWebServerUrlAsync()
+    {
+        if (string.IsNullOrWhiteSpace(WebServerUrl))
+            return;
+
+        try
+        {
+            await Clipboard.Default.SetTextAsync(WebServerUrl);
+            WebServerStatusText = $"Copied {WebServerUrl} to clipboard.";
+        }
+        catch { }
+    }
+
+    private void OnWebServerDataChanged(object? sender, EventArgs e)
+    {
+        try
+        {
+            if (MainThread.IsMainThread)
+                _ = LoadInfoAsync();
+            else
+                MainThread.BeginInvokeOnMainThread(() => _ = LoadInfoAsync());
+        }
+        catch
+        {
+            _ = LoadInfoAsync();
+        }
+    }
+
+    private void OnWebServerStatusChanged(object? sender, LocalWebServerStatus status)
+    {
+        try
+        {
+            if (MainThread.IsMainThread)
+                ApplyWebServerStatus(status);
+            else
+                MainThread.BeginInvokeOnMainThread(() => ApplyWebServerStatus(status));
+        }
+        catch
+        {
+            ApplyWebServerStatus(status);
+        }
+    }
+
+    private void ApplyWebServerStatus(LocalWebServerStatus status)
+    {
+        IsWebServerRunning = status.IsRunning;
+        WebServerUrl = status.Url ?? string.Empty;
+        WebServerPin = status.PinCode ?? string.Empty;
+        WebServerStatusText = string.IsNullOrWhiteSpace(status.Message)
+            ? "Web server is stopped."
+            : status.Message;
+
+        WebServerButtonText = status.State switch
+        {
+            LocalWebServerState.Running => "Stop Web Server",
+            LocalWebServerState.Starting => "Starting...",
+            _ => "Start Web Server"
+        };
     }
 
     private void OnAppUpdateStatusChanged(object? sender, AppUpdateInfoResult result)
