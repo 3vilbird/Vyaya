@@ -21,10 +21,13 @@ public partial class MonthlySummaryViewModel : BaseViewModel
     private readonly IExpenseReportService _reportService;
     private readonly IExpenseService _expenseService;
     private readonly IExportService _exportService;
+    private readonly IPriceTrackingService _priceTrackingService;
     private readonly SmsPendingBadgeWatcher _smsBadgeWatcher;
 
     private MonthlyExpenseSummary? _currentSummary;
     private List<Expense> _currentExpenses = new();
+    private List<Store> _allStoresForModal = new();
+    private List<Item> _allItemsForModal = new();
 
     [ObservableProperty]
     private int _pendingSmsCount;
@@ -62,21 +65,88 @@ public partial class MonthlySummaryViewModel : BaseViewModel
     [ObservableProperty]
     private DonutChartDrawable _chartDrawable = new();
 
+    // Segmented Tab: Spending vs Price Tracker
+    [ObservableProperty]
+    private bool _isSpendingTabSelected = true;
+
+    [ObservableProperty]
+    private bool _isPriceTrackerTabSelected;
+
+    // Price Tracker Dashboard State
+    [ObservableProperty]
+    private string _priceSearchQuery = string.Empty;
+
+    [ObservableProperty]
+    private string _selectedStoreFilter = "All";
+
+    [ObservableProperty]
+    private int _trackedItemsCount;
+
+    [ObservableProperty]
+    private int _trackedStoresCount;
+
+    [ObservableProperty]
+    private string _potentialSavingsFormatted = "₹0";
+
+    [ObservableProperty]
+    private bool _hasNoTrackedPrices = true;
+
+    [ObservableProperty]
+    private bool _isPriceModalOpen;
+
+    [ObservableProperty]
+    private string _priceModalTitle = "Add / Update Item Price";
+
+    [ObservableProperty]
+    private string _priceModalItemName = string.Empty;
+
+    [ObservableProperty]
+    private string _priceModalStoreName = string.Empty;
+
+    [ObservableProperty]
+    private string _priceModalQuantityText = string.Empty;
+
+    [ObservableProperty]
+    private string _priceModalUnit = ItemPriceUnits.Gram;
+
+    [ObservableProperty]
+    private string _priceModalPriceText = string.Empty;
+
+    [ObservableProperty]
+    private string _priceModalError = string.Empty;
+
+    [ObservableProperty]
+    private bool _hasPriceModalError;
+
+    [ObservableProperty]
+    private bool _hasModalStoreSuggestions;
+
+    [ObservableProperty]
+    private bool _hasModalItemSuggestions;
+
+    public IReadOnlyList<string> AvailableUnits => ItemPriceUnits.All;
     public ObservableCollection<ChartBasisOptionItem> BasisOptions { get; } = new();
     public ObservableCollection<ChartSegment> CurrentChartSegments { get; } = new();
     public ObservableCollection<CategoryExpenseSummary> CategoryBreakdown { get; } = new();
     public ObservableCollection<PaymentMethodExpenseSummary> PaymentMethodBreakdown { get; } = new();
+    public ObservableCollection<ItemComparisonSummary> PriceComparisons { get; } = new();
+    public ObservableCollection<string> StoreFilters { get; } = new() { "All" };
+    public ObservableCollection<string> ModalStoreSuggestions { get; } = new();
+    public ObservableCollection<string> ModalItemSuggestions { get; } = new();
 
     public MonthlySummaryViewModel(
         IExpenseReportService reportService,
         IExpenseService expenseService,
         IExportService exportService,
-        ISmsReaderService smsReaderService)
+        ISmsReaderService smsReaderService,
+        IPriceTrackingService priceTrackingService)
     {
         _reportService = reportService;
         _expenseService = expenseService;
         _exportService = exportService;
+        _priceTrackingService = priceTrackingService;
         _smsBadgeWatcher = new SmsPendingBadgeWatcher(smsReaderService, count => PendingSmsCount = count);
+        _priceTrackingService.PricesChanged += OnPricesChanged;
         Title = "Analytics";
 
         var now = DateTime.Now;
@@ -84,6 +154,271 @@ public partial class MonthlySummaryViewModel : BaseViewModel
         SelectedMonth = now.Month;
 
         RefreshBasisOptions();
+    }
+
+    partial void OnPriceSearchQueryChanged(string value)
+    {
+        _ = LoadPriceTrackerAsync();
+    }
+
+    partial void OnPriceModalStoreNameChanged(string value)
+    {
+        RefreshModalStoreSuggestions();
+    }
+
+    partial void OnPriceModalItemNameChanged(string value)
+    {
+        RefreshModalItemSuggestions();
+    }
+
+    [RelayCommand]
+    public async Task SelectTabAsync(string tab)
+    {
+        bool showPrices = string.Equals(tab, "Prices", StringComparison.OrdinalIgnoreCase);
+        IsPriceTrackerTabSelected = showPrices;
+        IsSpendingTabSelected = !showPrices;
+
+        if (showPrices)
+        {
+            await LoadPriceTrackerAsync();
+        }
+    }
+
+    [RelayCommand]
+    public async Task SelectStoreFilterAsync(string? storeName)
+    {
+        SelectedStoreFilter = string.IsNullOrWhiteSpace(storeName) ? "All" : storeName;
+        await LoadPriceTrackerAsync();
+    }
+
+    [RelayCommand]
+    public async Task LoadPriceTrackerAsync()
+    {
+        try
+        {
+            var overview = await _priceTrackingService.GetOverviewAsync(PriceSearchQuery, SelectedStoreFilter);
+            TrackedItemsCount = overview.TotalItems;
+            TrackedStoresCount = overview.TotalStores;
+            PotentialSavingsFormatted = overview.FormattedTotalSavings;
+            HasNoTrackedPrices = overview.Items.Count == 0;
+
+            PriceComparisons.Clear();
+            foreach (var item in overview.Items)
+            {
+                PriceComparisons.Add(item);
+            }
+
+            // Refresh store filter pills
+            var desiredStores = new List<string> { "All" };
+            desiredStores.AddRange(overview.StoreNames);
+            if (!StoreFilters.SequenceEqual(desiredStores))
+            {
+                StoreFilters.Clear();
+                foreach (var s in desiredStores)
+                {
+                    StoreFilters.Add(s);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            SetError($"Error loading prices: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    public async Task OpenAddPriceModalAsync()
+    {
+        PriceModalTitle = "Add / Update Item Price";
+        PriceModalItemName = string.Empty;
+        PriceModalStoreName = string.Empty;
+        PriceModalQuantityText = string.Empty;
+        PriceModalUnit = ItemPriceUnits.Gram;
+        PriceModalPriceText = string.Empty;
+        PriceModalError = string.Empty;
+        HasPriceModalError = false;
+        await LoadModalSuggestionsAsync();
+        IsPriceModalOpen = true;
+    }
+
+    [RelayCommand]
+    public async Task OpenEditPriceModalAsync(StorePriceQuote? quote)
+    {
+        if (quote == null)
+            return;
+
+        PriceModalTitle = "Update Store Price";
+        PriceModalItemName = quote.ItemName;
+        PriceModalStoreName = quote.StoreName;
+        PriceModalQuantityText = quote.Quantity.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        PriceModalUnit = quote.Unit;
+        PriceModalPriceText = quote.Price.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        PriceModalError = string.Empty;
+        HasPriceModalError = false;
+        await LoadModalSuggestionsAsync();
+        IsPriceModalOpen = true;
+    }
+
+    [RelayCommand]
+    public void ClosePriceModal()
+    {
+        IsPriceModalOpen = false;
+    }
+
+    [RelayCommand]
+    public void SelectPriceModalUnit(string? unit)
+    {
+        if (!string.IsNullOrWhiteSpace(unit))
+        {
+            PriceModalUnit = ItemPriceUnits.NormalizeUnit(unit);
+        }
+    }
+
+    [RelayCommand]
+    public void SelectModalStoreSuggestion(string? store)
+    {
+        if (!string.IsNullOrWhiteSpace(store))
+        {
+            PriceModalStoreName = store;
+            HasModalStoreSuggestions = false;
+        }
+    }
+
+    [RelayCommand]
+    public void SelectModalItemSuggestion(string? item)
+    {
+        if (!string.IsNullOrWhiteSpace(item))
+        {
+            PriceModalItemName = item;
+            var match = _allItemsForModal.FirstOrDefault(i =>
+                string.Equals(i.Name, item, StringComparison.OrdinalIgnoreCase));
+            if (match != null && !string.IsNullOrWhiteSpace(match.DefaultUnit))
+            {
+                PriceModalUnit = match.DefaultUnit;
+            }
+            HasModalItemSuggestions = false;
+        }
+    }
+
+    [RelayCommand]
+    public async Task SavePriceModalAsync()
+    {
+        PriceModalError = string.Empty;
+        HasPriceModalError = false;
+
+        var itemName = PriceTrackingService.NormalizeDisplayName(PriceModalItemName);
+        var storeName = PriceTrackingService.NormalizeDisplayName(PriceModalStoreName);
+
+        if (string.IsNullOrWhiteSpace(itemName))
+        {
+            PriceModalError = "Enter an item name.";
+            HasPriceModalError = true;
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(storeName))
+        {
+            PriceModalError = "Enter a store name.";
+            HasPriceModalError = true;
+            return;
+        }
+        if (!decimal.TryParse(PriceModalQuantityText.Replace(",", "").Trim(), System.Globalization.NumberStyles.Number | System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var qty) || qty <= 0)
+        {
+            PriceModalError = "Enter a valid quantity greater than 0.";
+            HasPriceModalError = true;
+            return;
+        }
+        if (!decimal.TryParse(PriceModalPriceText.Replace(",", "").Replace("₹", "").Trim(), System.Globalization.NumberStyles.Number | System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var price) || price <= 0)
+        {
+            PriceModalError = "Enter a valid price greater than 0.";
+            HasPriceModalError = true;
+            return;
+        }
+
+        try
+        {
+            await _priceTrackingService.RecordPriceAsync(storeName, itemName, qty, PriceModalUnit, price);
+            IsPriceModalOpen = false;
+            await LoadPriceTrackerAsync();
+        }
+        catch (Exception ex)
+        {
+            PriceModalError = ex.Message;
+            HasPriceModalError = true;
+        }
+    }
+
+    [RelayCommand]
+    public async Task DeletePriceQuoteAsync(StorePriceQuote? quote)
+    {
+        if (quote == null)
+            return;
+
+        bool confirmed = true;
+        if (Shell.Current != null)
+        {
+            confirmed = await Shell.Current.DisplayAlertAsync(
+                "Remove Store Price",
+                $"Remove {quote.ItemName} ({quote.FormattedPrice}) at {quote.StoreName}?",
+                "Remove",
+                "Cancel");
+        }
+
+        if (!confirmed)
+            return;
+
+        await _priceTrackingService.DeletePriceAsync(quote.ItemPriceId);
+        await LoadPriceTrackerAsync();
+    }
+
+    private async Task LoadModalSuggestionsAsync()
+    {
+        _allStoresForModal = await _priceTrackingService.GetStoreSuggestionsAsync();
+        _allItemsForModal = await _priceTrackingService.GetItemSuggestionsAsync();
+        RefreshModalStoreSuggestions();
+        RefreshModalItemSuggestions();
+    }
+
+    private void RefreshModalStoreSuggestions()
+    {
+        ModalStoreSuggestions.Clear();
+        var key = PriceModalStoreName?.Trim().ToLowerInvariant() ?? string.Empty;
+        var matches = string.IsNullOrEmpty(key)
+            ? _allStoresForModal.Take(5)
+            : _allStoresForModal
+                .Where(s => s.NormalizedName.Contains(key) && !string.Equals(s.NormalizedName, key, StringComparison.Ordinal))
+                .Take(5);
+        foreach (var s in matches)
+            ModalStoreSuggestions.Add(s.Name);
+        HasModalStoreSuggestions = ModalStoreSuggestions.Count > 0;
+    }
+
+    private void RefreshModalItemSuggestions()
+    {
+        ModalItemSuggestions.Clear();
+        var key = PriceModalItemName?.Trim().ToLowerInvariant() ?? string.Empty;
+        var matches = string.IsNullOrEmpty(key)
+            ? _allItemsForModal.Take(5)
+            : _allItemsForModal
+                .Where(i => i.NormalizedName.Contains(key) && !string.Equals(i.NormalizedName, key, StringComparison.Ordinal))
+                .Take(5);
+        foreach (var i in matches)
+            ModalItemSuggestions.Add(i.Name);
+        HasModalItemSuggestions = ModalItemSuggestions.Count > 0;
+    }
+
+    private void OnPricesChanged(object? sender, EventArgs e)
+    {
+        try
+        {
+            if (MainThread.IsMainThread)
+                _ = LoadPriceTrackerAsync();
+            else
+                MainThread.BeginInvokeOnMainThread(() => _ = LoadPriceTrackerAsync());
+        }
+        catch
+        {
+            _ = LoadPriceTrackerAsync();
+        }
     }
 
     partial void OnSelectedChartBasisChanged(string value)
@@ -184,6 +519,7 @@ public partial class MonthlySummaryViewModel : BaseViewModel
 
             RefreshChart();
             await _smsBadgeWatcher.RefreshAsync();
+            await LoadPriceTrackerAsync();
         }
         catch (Exception ex)
         {

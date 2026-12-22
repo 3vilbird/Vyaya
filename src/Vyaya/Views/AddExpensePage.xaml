@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:Vyaya.ViewModels"
              xmlns:models="clr-namespace:Vyaya.Models"
+             xmlns:controls="clr-namespace:Vyaya.Controls"
              x:Class="Vyaya.Views.AddExpensePage"
              x:DataType="vm:AddExpenseViewModel"
              Title="Add Expense"
@@ -331,6 +332,9 @@
                            TextColor="{StaticResource TextPrimary}"/>
                 </VerticalStackLayout>
             </Border>
+
+            <!-- Optional Item Price Tracking (store pre-populated from Store / Description) -->
+            <controls:ItemPriceEntrySection BindingContext="{Binding PriceEntry}"/>
 
             <!-- Error Banner -->
             <Border IsVisible="{Binding HasError}"

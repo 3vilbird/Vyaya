@@ -24,6 +24,7 @@ public class AppDatabase
     }
 
     public SQLiteAsyncConnection Connection => _database;
+    public SemaphoreSlim WriteLock { get; } = new(1, 1);
 
     public async Task InitializeAsync()
     {
@@ -36,9 +37,13 @@ public class AppDatabase
             if (_isInitialized)
                 return;
 
+            await _database.ExecuteScalarAsync<int>("PRAGMA busy_timeout = 5000;");
             await _database.CreateTableAsync<Expense>();
             await _database.CreateTableAsync<Category>();
             await _database.CreateTableAsync<SmsTransactionDraft>();
+            await _database.CreateTableAsync<Store>();
+            await _database.CreateTableAsync<Item>();
+            await _database.CreateTableAsync<ItemPrice>();
 
             // Create helpful indices
             await _database.ExecuteAsync("CREATE INDEX IF NOT EXISTS idx_expense_date ON Expenses(ExpenseDateUtc);");
@@ -48,6 +53,10 @@ public class AppDatabase
             await _database.ExecuteAsync("CREATE INDEX IF NOT EXISTS idx_category_name ON Categories(Name);");
             await _database.ExecuteAsync("CREATE INDEX IF NOT EXISTS idx_sms_draft_status ON SmsTransactionDrafts(ReviewStatus);");
             await _database.ExecuteAsync("CREATE INDEX IF NOT EXISTS idx_sms_draft_date ON SmsTransactionDrafts(TransactionDateUtc);");
+            await _database.ExecuteAsync("CREATE UNIQUE INDEX IF NOT EXISTS idx_stores_normalized_name ON Stores(NormalizedName);");
+            await _database.ExecuteAsync("CREATE UNIQUE INDEX IF NOT EXISTS idx_items_normalized_name ON Items(NormalizedName);");
+            await _database.ExecuteAsync("CREATE UNIQUE INDEX IF NOT EXISTS idx_item_prices_item_store ON ItemPrices(ItemId, StoreId);");
+            await _database.ExecuteAsync("CREATE INDEX IF NOT EXISTS idx_item_prices_updated ON ItemPrices(UpdatedAtUtc);");
 
             await SeedDefaultCategoriesAsync();
 

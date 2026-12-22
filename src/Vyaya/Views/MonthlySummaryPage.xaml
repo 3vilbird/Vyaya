@@ -23,6 +23,60 @@
         <ScrollView>
             <VerticalStackLayout Padding="18,12,18,88" Spacing="18">
 
+                <!-- Segmented Switch: Spending vs Price Tracker -->
+                <Border Stroke="{StaticResource CardBorder}"
+                        StrokeShape="RoundRectangle 14"
+                        BackgroundColor="{StaticResource CardBackground}"
+                        Padding="4">
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+                        <Border Stroke="Transparent"
+                                StrokeShape="RoundRectangle 10"
+                                Padding="0,9">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsSpendingTabSelected}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource IosBlue}"/>
+                                </DataTrigger>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsSpendingTabSelected}" Value="False">
+                                    <Setter Property="BackgroundColor" Value="Transparent"/>
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding SelectTabCommand}" CommandParameter="Spending"/>
+                            </Border.GestureRecognizers>
+                            <Label Text="Spending"
+                                   FontSize="13"
+                                   FontFamily="OpenSansSemibold"
+                                   TextColor="{StaticResource TextPrimary}"
+                                   HorizontalOptions="Center"/>
+                        </Border>
+
+                        <Border Grid.Column="1"
+                                Stroke="Transparent"
+                                StrokeShape="RoundRectangle 10"
+                                Padding="0,9">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsPriceTrackerTabSelected}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource IosBlue}"/>
+                                </DataTrigger>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsPriceTrackerTabSelected}" Value="False">
+                                    <Setter Property="BackgroundColor" Value="Transparent"/>
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding SelectTabCommand}" CommandParameter="Prices"/>
+                            </Border.GestureRecognizers>
+                            <Label Text="Price Tracker"
+                                   FontSize="13"
+                                   FontFamily="OpenSansSemibold"
+                                   TextColor="{StaticResource TextPrimary}"
+                                   HorizontalOptions="Center"/>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <!-- SPENDING TAB CONTENT -->
+                <VerticalStackLayout Spacing="18" IsVisible="{Binding IsSpendingTabSelected}">
+
                 <!-- Month Switcher Strip -->
                 <Border Stroke="{StaticResource CardBorder}"
                         StrokeShape="RoundRectangle 16"
@@ -253,6 +307,233 @@
                             Command="{Binding OpenCsvAnalysisCommand}"/>
                 </Grid>
 
+                </VerticalStackLayout>
+
+                <!-- PRICE TRACKER TAB CONTENT -->
+                <VerticalStackLayout Spacing="14" IsVisible="{Binding IsPriceTrackerTabSelected}">
+
+                    <!-- Summary KPI Strip -->
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                        <Border Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 14" BackgroundColor="{StaticResource CardBackground}" Padding="12,10">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="Items" FontSize="11" TextColor="{StaticResource TextSecondary}"/>
+                                <Label Text="{Binding TrackedItemsCount}" FontSize="16" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextPrimary}"/>
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border Grid.Column="1" Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 14" BackgroundColor="{StaticResource CardBackground}" Padding="12,10">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="Stores" FontSize="11" TextColor="{StaticResource TextSecondary}"/>
+                                <Label Text="{Binding TrackedStoresCount}" FontSize="16" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextPrimary}"/>
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border Grid.Column="2" Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 14" BackgroundColor="{StaticResource CardBackground}" Padding="12,10">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="Est. Savings" FontSize="11" TextColor="{StaticResource TextSecondary}"/>
+                                <Label Text="{Binding PotentialSavingsFormatted}" FontSize="16" FontFamily="OpenSansSemibold" TextColor="{StaticResource IosGreen}" LineBreakMode="TailTruncation"/>
+                            </VerticalStackLayout>
+                        </Border>
+                    </Grid>
+
+                    <!-- Search Bar + Add Button -->
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <Border Stroke="{StaticResource CardBorder}"
+                                StrokeShape="RoundRectangle 12"
+                                BackgroundColor="{StaticResource CardBackground}"
+                                Padding="12,0">
+                            <Entry Text="{Binding PriceSearchQuery}"
+                                   Placeholder="Search item or store..."
+                                   PlaceholderColor="{StaticResource TextTertiary}"
+                                   TextColor="{StaticResource TextPrimary}"
+                                   FontSize="13"
+                                   HeightRequest="42"/>
+                        </Border>
+
+                        <Button Grid.Column="1"
+                                Text="+ Price"
+                                BackgroundColor="{StaticResource IosBlue}"
+                                TextColor="{StaticResource White}"
+                                FontFamily="OpenSansSemibold"
+                                FontSize="13"
+                                HeightRequest="42"
+                                CornerRadius="12"
+                                Padding="16,0"
+                                Command="{Binding OpenAddPriceModalCommand}"/>
+                    </Grid>
+
+                    <!-- Store Filter Pills -->
+                    <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                        <HorizontalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding StoreFilters}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Border Stroke="{StaticResource CardBorder}"
+                                            BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                            StrokeShape="RoundRectangle 10"
+                                            Padding="12,6">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MonthlySummaryViewModel}}, Path=SelectStoreFilterCommand}"
+                                                                  CommandParameter="{Binding .}"/>
+                                        </Border.GestureRecognizers>
+                                        <Label Text="{Binding .}" FontSize="12" TextColor="{StaticResource TextPrimary}"/>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </HorizontalStackLayout>
+                    </ScrollView>
+
+                    <!-- Active Filter Hint -->
+                    <Label Text="{Binding SelectedStoreFilter, StringFormat='Store Filter: {0}'}"
+                           FontSize="11"
+                           TextColor="{StaticResource IosBlue}"
+                           FontFamily="OpenSansSemibold"/>
+
+                    <!-- Empty State -->
+                    <Border IsVisible="{Binding HasNoTrackedPrices}"
+                            Stroke="{StaticResource CardBorder}"
+                            StrokeShape="RoundRectangle 18"
+                            BackgroundColor="{StaticResource CardBackground}"
+                            Padding="24,28">
+                        <VerticalStackLayout Spacing="8" HorizontalOptions="Center">
+                            <Label Text="🏷️" FontSize="34" HorizontalOptions="Center"/>
+                            <Label Text="No item prices tracked yet"
+                                   FontSize="15"
+                                   FontFamily="OpenSansSemibold"
+                                   TextColor="{StaticResource TextPrimary}"
+                                   HorizontalOptions="Center"/>
+                            <Label Text="Record item prices from SMS Review, Add Expense, or tap + Price above to compare shops and pick the cheapest store."
+                                   FontSize="12"
+                                   TextColor="{StaticResource TextSecondary}"
+                                   HorizontalTextAlignment="Center"/>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Item Comparison Cards -->
+                    <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding PriceComparisons}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="models:ItemComparisonSummary">
+                                <Border Stroke="{StaticResource CardBorder}"
+                                        StrokeShape="RoundRectangle 18"
+                                        BackgroundColor="{StaticResource CardBackground}"
+                                        Padding="14,12">
+                                    <VerticalStackLayout Spacing="10">
+
+                                        <!-- Item Header + Savings Badge -->
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <VerticalStackLayout Spacing="2">
+                                                <Label Text="{Binding ItemName}"
+                                                       FontSize="15"
+                                                       FontFamily="OpenSansSemibold"
+                                                       TextColor="{StaticResource TextPrimary}"/>
+                                                <Label Text="{Binding BestDealLine}"
+                                                       FontSize="11"
+                                                       TextColor="{StaticResource IosGreen}"
+                                                       LineBreakMode="WordWrap"/>
+                                            </VerticalStackLayout>
+
+                                            <VerticalStackLayout Grid.Column="1" Spacing="4" HorizontalOptions="End">
+                                                <Border IsVisible="{Binding HasSavingsBadge}"
+                                                        Stroke="Transparent"
+                                                        BackgroundColor="#1F34C759"
+                                                        StrokeShape="RoundRectangle 8"
+                                                        Padding="8,3">
+                                                    <Label Text="{Binding SavingsBadgeText}"
+                                                           FontSize="11"
+                                                           FontFamily="OpenSansSemibold"
+                                                           TextColor="{StaticResource IosGreen}"/>
+                                                </Border>
+                                                <Label Text="{Binding StoreCountText}"
+                                                       FontSize="10"
+                                                       TextColor="{StaticResource TextSecondary}"
+                                                       HorizontalOptions="End"/>
+                                            </VerticalStackLayout>
+                                        </Grid>
+
+                                        <BoxView HeightRequest="1" BackgroundColor="{StaticResource CardBorder}" Opacity="0.6"/>
+
+                                        <!-- Store-by-store Quotes -->
+                                        <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding Quotes}">
+                                            <BindableLayout.ItemTemplate>
+                                                <DataTemplate x:DataType="models:StorePriceQuote">
+                                                    <Border Stroke="{StaticResource CardBorder}"
+                                                            BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                                            StrokeShape="RoundRectangle 12"
+                                                            Padding="10,8">
+                                                        <Border.GestureRecognizers>
+                                                            <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MonthlySummaryViewModel}}, Path=OpenEditPriceModalCommand}"
+                                                                                  CommandParameter="{Binding .}"/>
+                                                        </Border.GestureRecognizers>
+                                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" VerticalOptions="Center">
+                                                            <VerticalStackLayout Spacing="1">
+                                                                <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                                                    <Label Text="{Binding StoreName}"
+                                                                           FontSize="13"
+                                                                           FontFamily="OpenSansSemibold"
+                                                                           TextColor="{StaticResource TextPrimary}"/>
+                                                                    <Border IsVisible="{Binding IsBestDeal}"
+                                                                            Stroke="Transparent"
+                                                                            BackgroundColor="#2634C759"
+                                                                            StrokeShape="RoundRectangle 6"
+                                                                            Padding="6,1">
+                                                                        <Label Text="BEST" FontSize="9" FontFamily="OpenSansSemibold" TextColor="{StaticResource IosGreen}"/>
+                                                                    </Border>
+                                                                </HorizontalStackLayout>
+                                                                <Label FontSize="11" TextColor="{StaticResource TextSecondary}">
+                                                                    <Label.FormattedText>
+                                                                        <FormattedString>
+                                                                            <Span Text="{Binding FormattedQuantity}"/>
+                                                                            <Span Text=" • "/>
+                                                                            <Span Text="{Binding FormattedUpdatedDate}"/>
+                                                                        </FormattedString>
+                                                                    </Label.FormattedText>
+                                                                </Label>
+                                                            </VerticalStackLayout>
+
+                                                            <VerticalStackLayout Grid.Column="1" HorizontalOptions="End" VerticalOptions="Center" Spacing="1">
+                                                                <Label Text="{Binding FormattedPrice}"
+                                                                       FontSize="14"
+                                                                       FontFamily="OpenSansSemibold"
+                                                                       TextColor="{StaticResource TextPrimary}"
+                                                                       HorizontalOptions="End"/>
+                                                                <Label Text="{Binding FormattedRate}"
+                                                                       IsVisible="{Binding HasRate}"
+                                                                       FontSize="10"
+                                                                       TextColor="{StaticResource TextSecondary}"
+                                                                       HorizontalOptions="End"/>
+                                                                <Label Text="{Binding DeltaLabel}"
+                                                                       IsVisible="{Binding HasDelta}"
+                                                                       FontSize="10"
+                                                                       FontFamily="OpenSansSemibold"
+                                                                       TextColor="{StaticResource IosBlue}"
+                                                                       HorizontalOptions="End"/>
+                                                            </VerticalStackLayout>
+
+                                                            <Button Grid.Column="2"
+                                                                    Text="✕"
+                                                                    BackgroundColor="#1AFF453A"
+                                                                    TextColor="#FF453A"
+                                                                    FontSize="11"
+                                                                    WidthRequest="28"
+                                                                    HeightRequest="28"
+                                                                    CornerRadius="8"
+                                                                    Padding="0"
+                                                                    VerticalOptions="Center"
+                                                                    Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MonthlySummaryViewModel}}, Path=DeletePriceQuoteCommand}"
+                                                                    CommandParameter="{Binding .}"/>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </BindableLayout.ItemTemplate>
+                                        </VerticalStackLayout>
+
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
+                </VerticalStackLayout>
+
             </VerticalStackLayout>
         </ScrollView>
 
@@ -375,6 +656,149 @@
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
                 </VerticalStackLayout>
+            </Border>
+        </Grid>
+
+        <!-- Add / Edit Item Price Modal Bottom Sheet -->
+        <Grid IsVisible="{Binding IsPriceModalOpen}"
+              ZIndex="1000">
+            <BoxView BackgroundColor="#B0000000">
+                <BoxView.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding ClosePriceModalCommand}"/>
+                </BoxView.GestureRecognizers>
+            </BoxView>
+
+            <Border VerticalOptions="End"
+                    Stroke="{StaticResource CardBorder}"
+                    StrokeShape="RoundRectangle 26,26,0,0"
+                    BackgroundColor="{StaticResource CardBackground}"
+                    MaximumHeightRequest="620"
+                    Padding="20,16,20,30">
+                <ScrollView>
+                    <VerticalStackLayout Spacing="12">
+                        <Border WidthRequest="38"
+                                HeightRequest="5"
+                                StrokeShape="RoundRectangle 3"
+                                Stroke="Transparent"
+                                BackgroundColor="{StaticResource CardBorder}"
+                                HorizontalOptions="Center"/>
+
+                        <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                            <Label Text="{Binding PriceModalTitle}"
+                                   FontSize="18"
+                                   FontFamily="OpenSansSemibold"
+                                   TextColor="{StaticResource TextPrimary}"/>
+                            <Button Grid.Column="1"
+                                    Text="✕"
+                                    BackgroundColor="{StaticResource CardBackgroundElevated}"
+                                    TextColor="{StaticResource TextSecondary}"
+                                    WidthRequest="32"
+                                    HeightRequest="32"
+                                    CornerRadius="16"
+                                    Padding="0"
+                                    Command="{Binding ClosePriceModalCommand}"/>
+                        </Grid>
+
+                        <!-- Item Name -->
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="ITEM NAME" FontSize="10" CharacterSpacing="0.8" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextSecondary}"/>
+                            <Border Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource InputBackground}" Padding="10,0">
+                                <Entry Text="{Binding PriceModalItemName}" Placeholder="e.g. Red Label Tea Powder" PlaceholderColor="{StaticResource TextTertiary}" TextColor="{StaticResource TextPrimary}" FontSize="14" HeightRequest="42"/>
+                            </Border>
+                            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never" IsVisible="{Binding HasModalItemSuggestions}">
+                                <HorizontalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding ModalItemSuggestions}">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <Border Stroke="{StaticResource CardBorder}" BackgroundColor="{StaticResource CardBackgroundElevated}" StrokeShape="RoundRectangle 8" Padding="8,4">
+                                                <Border.GestureRecognizers>
+                                                    <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MonthlySummaryViewModel}}, Path=SelectModalItemSuggestionCommand}"
+                                                                          CommandParameter="{Binding .}"/>
+                                                </Border.GestureRecognizers>
+                                                <Label Text="{Binding .}" FontSize="11" TextColor="{StaticResource IosGreen}"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </HorizontalStackLayout>
+                            </ScrollView>
+                        </VerticalStackLayout>
+
+                        <!-- Store Name -->
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="STORE NAME" FontSize="10" CharacterSpacing="0.8" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextSecondary}"/>
+                            <Border Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource InputBackground}" Padding="10,0">
+                                <Entry Text="{Binding PriceModalStoreName}" Placeholder="e.g. BigBasket, Reliance Smart Point" PlaceholderColor="{StaticResource TextTertiary}" TextColor="{StaticResource TextPrimary}" FontSize="14" HeightRequest="42"/>
+                            </Border>
+                            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never" IsVisible="{Binding HasModalStoreSuggestions}">
+                                <HorizontalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding ModalStoreSuggestions}">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <Border Stroke="{StaticResource CardBorder}" BackgroundColor="{StaticResource CardBackgroundElevated}" StrokeShape="RoundRectangle 8" Padding="8,4">
+                                                <Border.GestureRecognizers>
+                                                    <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MonthlySummaryViewModel}}, Path=SelectModalStoreSuggestionCommand}"
+                                                                          CommandParameter="{Binding .}"/>
+                                                </Border.GestureRecognizers>
+                                                <Label Text="{Binding .}" FontSize="11" TextColor="{StaticResource IosBlue}"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </HorizontalStackLayout>
+                            </ScrollView>
+                        </VerticalStackLayout>
+
+                        <!-- Quantity & Price -->
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="QUANTITY" FontSize="10" CharacterSpacing="0.8" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextSecondary}"/>
+                                <Border Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource InputBackground}" Padding="10,0">
+                                    <Entry Text="{Binding PriceModalQuantityText}" Placeholder="e.g. 250" PlaceholderColor="{StaticResource TextTertiary}" Keyboard="Numeric" TextColor="{StaticResource TextPrimary}" FontSize="14" HeightRequest="42"/>
+                                </Border>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="PRICE (₹)" FontSize="10" CharacterSpacing="0.8" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextSecondary}"/>
+                                <Border Stroke="{StaticResource CardBorder}" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource InputBackground}" Padding="10,0">
+                                    <Entry Text="{Binding PriceModalPriceText}" Placeholder="e.g. 147" PlaceholderColor="{StaticResource TextTertiary}" Keyboard="Numeric" TextColor="{StaticResource TextPrimary}" FontSize="14" HeightRequest="42"/>
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <!-- Unit Pills -->
+                        <VerticalStackLayout Spacing="4">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="UNIT" FontSize="10" CharacterSpacing="0.8" FontFamily="OpenSansSemibold" TextColor="{StaticResource TextSecondary}"/>
+                                <Label Grid.Column="1" Text="{Binding PriceModalUnit, StringFormat='Selected: {0}'}" FontSize="11" FontFamily="OpenSansSemibold" TextColor="{StaticResource IosBlue}"/>
+                            </Grid>
+                            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                                <HorizontalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding AvailableUnits}">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <Border Stroke="{StaticResource CardBorder}" BackgroundColor="{StaticResource CardBackgroundElevated}" StrokeShape="RoundRectangle 10" Padding="12,6">
+                                                <Border.GestureRecognizers>
+                                                    <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MonthlySummaryViewModel}}, Path=SelectPriceModalUnitCommand}"
+                                                                          CommandParameter="{Binding .}"/>
+                                                </Border.GestureRecognizers>
+                                                <Label Text="{Binding .}" FontSize="12" TextColor="{StaticResource TextPrimary}"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </HorizontalStackLayout>
+                            </ScrollView>
+                        </VerticalStackLayout>
+
+                        <Label Text="{Binding PriceModalError}"
+                               IsVisible="{Binding HasPriceModalError}"
+                               FontSize="12"
+                               TextColor="#FF453A"/>
+
+                        <Button Text="Save Price 💾"
+                                BackgroundColor="{StaticResource IosGreen}"
+                                TextColor="{StaticResource White}"
+                                FontFamily="OpenSansSemibold"
+                                FontSize="15"
+                                HeightRequest="48"
+                                CornerRadius="14"
+                                Command="{Binding SavePriceModalCommand}"/>
+                    </VerticalStackLayout>
+                </ScrollView>
             </Border>
         </Grid>
     </Grid>

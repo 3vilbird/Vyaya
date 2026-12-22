@@ -15,6 +15,8 @@ public partial class SmsReviewViewModel : BaseViewModel
 
     private List<Category> _allCategories = new();
 
+    public ItemPriceEntryViewModel PriceEntry { get; }
+
     [ObservableProperty]
     private bool _isScanning;
 
@@ -72,10 +74,14 @@ public partial class SmsReviewViewModel : BaseViewModel
     public ObservableCollection<Category> FilteredCategories { get; } = new();
     public List<PaymentMethod> AvailablePaymentMethods { get; } = Enum.GetValues<PaymentMethod>().ToList();
 
-    public SmsReviewViewModel(ISmsReaderService smsReaderService, ICategoryService categoryService)
+    public SmsReviewViewModel(
+        ISmsReaderService smsReaderService,
+        ICategoryService categoryService,
+        IPriceTrackingService priceTrackingService)
     {
         _smsReaderService = smsReaderService;
         _categoryService = categoryService;
+        PriceEntry = new ItemPriceEntryViewModel(priceTrackingService, showUseTotalButton: false);
         Title = "SMS Expense Review";
 
         _isAutoCaptureEnabled = _smsReaderService.IsAutoCaptureEnabled;
@@ -123,6 +129,11 @@ public partial class SmsReviewViewModel : BaseViewModel
     partial void OnCategorySearchQueryChanged(string value)
     {
         FilterCategories();
+    }
+
+    partial void OnEditMerchantNameChanged(string value)
+    {
+        PriceEntry.SyncSuggestedStoreName(value);
     }
 
     [RelayCommand]
@@ -229,6 +240,7 @@ public partial class SmsReviewViewModel : BaseViewModel
             ?? _allCategories.FirstOrDefault(c => c.Name.Equals("Other", StringComparison.OrdinalIgnoreCase))
             ?? _allCategories.FirstOrDefault();
 
+        PriceEntry.Reset(EditMerchantName);
         IsEditModalOpen = true;
     }
 
@@ -237,6 +249,7 @@ public partial class SmsReviewViewModel : BaseViewModel
     {
         IsEditModalOpen = false;
         EditingDraft = null;
+        PriceEntry.Reset();
     }
 
     [RelayCommand]
@@ -266,6 +279,20 @@ public partial class SmsReviewViewModel : BaseViewModel
             return;
         }
 
+        if (!PriceEntry.TryCommitPendingDraft(out var itemError))
+        {
+            SetError(itemError ?? "Please complete or clear the item price entry.");
+            return;
+        }
+
+        if (PriceEntry.StagedItems.Count > 0 &&
+            string.IsNullOrWhiteSpace(PriceEntry.StoreName) &&
+            string.IsNullOrWhiteSpace(EditMerchantName))
+        {
+            SetError("Enter a store name for the tracked item prices.");
+            return;
+        }
+
         ClearError();
 
         EditingDraft.Amount = amount;
@@ -280,10 +307,27 @@ public partial class SmsReviewViewModel : BaseViewModel
         EditingDraft.TransactionDateUtc = localDateTime.ToUniversalTime();
 
         var approved = EditingDraft;
+        var saved = await ApproveDraftInternalAsync(approved);
+        if (saved != null && PriceEntry.StagedItems.Count > 0)
+        {
+            try
+            {
+                var (inserted, updated) = await PriceEntry.SaveAllAsync(saved.MerchantName, saved.Category, saved.Id);
+                int totalItems = inserted + updated;
+                if (totalItems > 0)
+                {
+                    ShowStatus($"✅ Added {saved.FormattedAmount} ({saved.DisplayTitle}) & saved {totalItems} item price(s).");
+                }
+            }
+            catch (Exception ex)
+            {
+                SetError($"Expense saved, but failed to save item prices: {ex.Message}");
+            }
+        }
+
         IsEditModalOpen = false;
         EditingDraft = null;
-
-        await ApproveDraftInternalAsync(approved);
+        PriceEntry.Reset();
     }
 
     [RelayCommand]
@@ -313,7 +357,7 @@ public partial class SmsReviewViewModel : BaseViewModel
         }
     }
 
-    private async Task ApproveDraftInternalAsync(SmsTransactionDraft draft)
+    private async Task<Expense?> ApproveDraftInternalAsync(SmsTransactionDraft draft)
     {
         try
         {
@@ -326,10 +370,12 @@ public partial class SmsReviewViewModel : BaseViewModel
                 HapticFeedback.Default.Perform(HapticFeedbackType.LongPress);
             }
             catch { }
+            return saved;
         }
         catch (Exception ex)
         {
             SetError($"Failed to add to ledger: {ex.Message}");
+            return null;
         }
     }
 

@@ -93,6 +93,23 @@ public class MockSmsReaderService : ISmsReaderService
     public void NotifyDraftsUpdated() => DraftsChanged?.Invoke(this, EventArgs.Empty);
 }
 
+public class MockPriceTrackingService : IPriceTrackingService
+{
+    public event EventHandler? PricesChanged;
+    public Task<(ItemPrice Record, bool WasUpdated)> RecordPriceAsync(string storeName, string itemName, decimal quantity, string unit, decimal price, string? category = null, Guid? sourceExpenseId = null)
+    {
+        PricesChanged?.Invoke(this, EventArgs.Empty);
+        return Task.FromResult((new ItemPrice { Quantity = quantity, Unit = unit, Price = price }, false));
+    }
+    public Task<(int InsertedCount, int UpdatedCount)> RecordPricesBatchAsync(string storeName, IEnumerable<ItemPriceEntryDraft> entries, string? defaultCategory = null, Guid? sourceExpenseId = null)
+        => Task.FromResult((entries.Count(), 0));
+    public Task<PriceTrackerOverview> GetOverviewAsync(string? searchQuery = null, string? storeFilter = null)
+        => Task.FromResult(new PriceTrackerOverview());
+    public Task<List<Store>> GetStoreSuggestionsAsync(string? query = null) => Task.FromResult(new List<Store>());
+    public Task<List<Item>> GetItemSuggestionsAsync(string? query = null) => Task.FromResult(new List<Item>());
+    public Task<bool> DeletePriceAsync(int itemPriceId) => Task.FromResult(true);
+}
+
 public class AppUpdateViewModelTests
 {
     [Fact]
@@ -215,7 +232,7 @@ public class AppUpdateViewModelTests
 
         var homeVm = new HomeViewModel(expenseService, reportService, new MockAppUpdateService(), smsService);
         var expensesVm = new ExpensesViewModel(expenseService, categoryService, smsService);
-        var analyticsVm = new MonthlySummaryViewModel(reportService, expenseService, new MockExportService(), smsService);
+        var analyticsVm = new MonthlySummaryViewModel(reportService, expenseService, new MockExportService(), smsService, new MockPriceTrackingService());
         var settingsVm = new SettingsViewModel(expenseService, expenseRepo, new MockExportService(), new MockAppUpdateService(), smsService);
 
         await homeVm.LoadDataAsync();
