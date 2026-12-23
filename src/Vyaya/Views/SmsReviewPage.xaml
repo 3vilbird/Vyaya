@@ -4,6 +4,7 @@
              xmlns:vm="clr-namespace:Vyaya.ViewModels"
              xmlns:models="clr-namespace:Vyaya.Models"
              xmlns:conv="clr-namespace:Vyaya.Converters"
+             xmlns:controls="clr-namespace:Vyaya.Controls"
              x:Class="Vyaya.Views.SmsReviewPage"
              x:DataType="vm:SmsReviewViewModel"
              Title="SMS Expense Review"
@@ -490,6 +491,18 @@
                                 <Entry Text="{Binding EditNote}" Placeholder="Add a note..." PlaceholderColor="{StaticResource TextTertiary}" TextColor="{StaticResource TextPrimary}" FontSize="13"/>
                             </Border>
                         </VerticalStackLayout>
+
+                        <!-- Optional Item Price Tracking (store pre-populated from SMS Merchant) -->
+                        <controls:ItemPriceEntrySection BindingContext="{Binding PriceEntry}"/>
+
+                        <!-- Inline Error Banner inside modal -->
+                        <Border IsVisible="{Binding HasError}"
+                                Stroke="#FF453A"
+                                StrokeShape="RoundRectangle 10"
+                                BackgroundColor="#20FF453A"
+                                Padding="10,8">
+                            <Label Text="{Binding ErrorMessage}" FontSize="11" TextColor="#FF453A"/>
+                        </Border>
 
                         <!-- Original SMS Reference -->
                         <Border Stroke="Transparent"

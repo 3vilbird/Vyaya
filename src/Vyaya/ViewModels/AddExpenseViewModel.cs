@@ -12,6 +12,8 @@ public partial class AddExpenseViewModel : BaseViewModel
     private readonly IExpenseService _expenseService;
     private readonly ICategoryService _categoryService;
 
+    public ItemPriceEntryViewModel PriceEntry { get; }
+
     [ObservableProperty]
     private string _amountText = string.Empty;
 
@@ -44,11 +46,23 @@ public partial class AddExpenseViewModel : BaseViewModel
     public ObservableCollection<Category> QuickCategories { get; } = new();
     public List<PaymentMethod> AvailablePaymentMethods { get; } = Enum.GetValues<PaymentMethod>().ToList();
 
-    public AddExpenseViewModel(IExpenseService expenseService, ICategoryService categoryService)
+    public AddExpenseViewModel(
+        IExpenseService expenseService,
+        ICategoryService categoryService,
+        IPriceTrackingService priceTrackingService)
     {
         _expenseService = expenseService;
         _categoryService = categoryService;
+        PriceEntry = new ItemPriceEntryViewModel(
+            priceTrackingService,
+            showUseTotalButton: true,
+            onApplyTotal: total => AmountText = total.ToString("0.##", CultureInfo.InvariantCulture));
         Title = "Add Expense";
+    }
+
+    partial void OnTitleOrMerchantChanged(string value)
+    {
+        PriceEntry.SyncSuggestedStoreName(value);
     }
 
     [RelayCommand]
@@ -78,6 +92,8 @@ public partial class AddExpenseViewModel : BaseViewModel
             SelectedCategory = all.FirstOrDefault(c => c.Name.Equals("Food", StringComparison.OrdinalIgnoreCase))
                                ?? all.FirstOrDefault();
         }
+
+        await PriceEntry.LoadSuggestionsAsync();
     }
 
     [RelayCommand]
@@ -173,9 +189,30 @@ public partial class AddExpenseViewModel : BaseViewModel
     [RelayCommand]
     public async Task SaveExpenseAsync()
     {
+        if (!PriceEntry.TryCommitPendingDraft(out var itemError))
+        {
+            SetError(itemError ?? "Please complete or clear the item price entry.");
+            return;
+        }
+
         if (!decimal.TryParse(AmountText.Replace(",", "").Trim(), NumberStyles.Number | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount) || amount <= 0)
         {
-            SetError("Please enter a valid amount greater than zero.");
+            if (PriceEntry.StagedTotalAmount > 0)
+            {
+                amount = PriceEntry.StagedTotalAmount;
+            }
+            else
+            {
+                SetError("Please enter a valid amount greater than zero.");
+                return;
+            }
+        }
+
+        if (PriceEntry.StagedItems.Count > 0 &&
+            string.IsNullOrWhiteSpace(PriceEntry.StoreName) &&
+            string.IsNullOrWhiteSpace(TitleOrMerchant))
+        {
+            SetError("Enter a store name for the tracked item prices.");
             return;
         }
 
@@ -197,10 +234,19 @@ public partial class AddExpenseViewModel : BaseViewModel
                 localDateTime
             );
 
-            if (!string.IsNullOrWhiteSpace(TitleOrMerchant))
+            var effectiveMerchant = !string.IsNullOrWhiteSpace(TitleOrMerchant)
+                ? TitleOrMerchant.Trim()
+                : (!string.IsNullOrWhiteSpace(PriceEntry.StoreName) ? PriceEntry.StoreName.Trim() : null);
+
+            if (!string.IsNullOrWhiteSpace(effectiveMerchant))
             {
-                expense.MerchantName = TitleOrMerchant.Trim();
+                expense.MerchantName = effectiveMerchant;
                 await _expenseService.UpdateExpenseDetailsAsync(expense);
+            }
+
+            if (PriceEntry.StagedItems.Count > 0)
+            {
+                await PriceEntry.SaveAllAsync(effectiveMerchant, categoryName, expense.Id);
             }
 
             // Reset form
@@ -209,6 +255,7 @@ public partial class AddExpenseViewModel : BaseViewModel
             UserNote = string.Empty;
             ExpenseDate = DateTime.Today;
             ExpenseTime = DateTime.Now.TimeOfDay;
+            PriceEntry.Reset();
 
             await Shell.Current.GoToAsync("..");
         }

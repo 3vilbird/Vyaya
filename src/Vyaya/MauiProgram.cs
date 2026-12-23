@@ -28,6 +28,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<ICategoryRepository, CategoryRepository>();
         builder.Services.AddSingleton<IExpenseRepository, ExpenseRepository>();
         builder.Services.AddSingleton<ISmsDraftRepository, SmsDraftRepository>();
+        builder.Services.AddSingleton<IPriceTrackingRepository, PriceTrackingRepository>();
 
         // Domain Services
         builder.Services.AddSingleton<ICategoryService, CategoryService>();
@@ -36,6 +37,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<IExportService, ExportService>();
         builder.Services.AddSingleton<ICsvImportService, CsvImportService>();
         builder.Services.AddSingleton<IBankSmsParser, BankSmsParser>();
+        builder.Services.AddSingleton<IPriceTrackingService, PriceTrackingService>();
         builder.Services.AddSingleton<SmsReviewCoordinator>();
 
 #if ANDROID
